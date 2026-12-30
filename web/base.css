@@ -1,0 +1,260 @@
+/* 《风铳旅团》全局基础样式：调色板、重置、舞台、按钮、纸面板与滚动条。 */
+
+:root {
+  --ink: #142e45;
+  --navy: #153c59;
+  --cream: #fff7dd;
+  --paper: #fffdf2;
+  --teal: #037e85;
+  --mint: #6fead4;
+  --gold: #ffbf39;
+  --red: #cc4438;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #061826;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  position: relative;
+  color: var(--ink);
+  font-family: "Microsoft YaHei UI", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+/* 固定内尺寸舞台：居中与等比缩放 transform 由控制器设置。 */
+#game {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1440px;
+  height: 810px;
+  overflow: hidden;
+  transform-origin: center;
+  color: var(--ink);
+  background: var(--cream);
+  isolation: isolate;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* 厚边游戏按钮：象牙白底，硬阴影与顶部高光，按压时下沉。 */
+.btn {
+  --btn-lift: 5px;
+  --btn-press: 4px;
+  --btn-fg: var(--ink);
+  --btn-shine: rgba(255, 255, 255, .92);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 22px;
+  color: var(--btn-fg);
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  text-decoration: none;
+  vertical-align: middle;
+  background: linear-gradient(180deg, #fffef9 0%, var(--cream) 100%);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow:
+    0 var(--btn-lift) 0 var(--ink),
+    0 calc(var(--btn-lift) + 3px) 0 rgba(8, 25, 39, .2),
+    inset 0 2px 0 var(--btn-shine),
+    inset 0 -3px 0 rgba(20, 46, 69, .08);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+
+.btn svg {
+  flex: 0 0 auto;
+  display: block;
+}
+
+.btn.slim {
+  --btn-lift: 4px;
+  --btn-press: 3px;
+  height: 40px;
+  padding: 0 18px;
+  gap: 6px;
+  font-size: 17px;
+  border-radius: 12px;
+}
+
+/* 主行动：暖橙黄，对角切角长翼轮廓。 */
+.btn.hot {
+  --btn-fg: var(--ink);
+  --btn-shine: rgba(255, 252, 219, .95);
+  background: linear-gradient(180deg, #ffe27a 0%, var(--gold) 52%, #ff9e2f 100%);
+  border-radius: 20px 6px 20px 6px;
+  letter-spacing: .02em;
+}
+
+.btn.sea {
+  --btn-fg: var(--paper);
+  --btn-shine: rgba(196, 255, 244, .48);
+  background: linear-gradient(180deg, #0ea2a8 0%, var(--teal) 56%, #02656c 100%);
+}
+
+.btn.danger {
+  --btn-fg: var(--paper);
+  --btn-shine: rgba(255, 224, 204, .42);
+  background: linear-gradient(180deg, #e26355 0%, var(--red) 56%, #a7332b 100%);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 var(--btn-lift) 0 var(--ink),
+    0 calc(var(--btn-lift) + 3px) 0 rgba(8, 25, 39, .2),
+    inset 0 2px 0 var(--btn-shine),
+    inset 0 -3px 0 rgba(20, 46, 69, .08);
+}
+
+.btn:hover:not(:disabled):not([disabled]):not([aria-disabled="true"]):not(.disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.035) saturate(1.04);
+  box-shadow:
+    0 calc(var(--btn-lift) + 2px) 0 var(--ink),
+    0 calc(var(--btn-lift) + 5px) 0 rgba(8, 25, 39, .18),
+    inset 0 2px 0 var(--btn-shine),
+    inset 0 -3px 0 rgba(20, 46, 69, .08);
+}
+
+.btn:active:not(:disabled):not([disabled]):not([aria-disabled="true"]):not(.disabled) {
+  transform: translateY(var(--btn-press));
+  filter: brightness(.97) saturate(1.02);
+  box-shadow:
+    0 calc(var(--btn-lift) - var(--btn-press)) 0 var(--ink),
+    inset 0 3px 2px rgba(8, 25, 39, .2),
+    inset 0 -1px 0 rgba(255, 255, 255, .28);
+}
+
+.btn:disabled,
+.btn[disabled],
+.btn[aria-disabled="true"],
+.btn.disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  filter: grayscale(.55) saturate(.55);
+  transform: none;
+  box-shadow:
+    0 3px 0 rgba(20, 46, 69, .5),
+    inset 0 2px 0 rgba(255, 255, 255, .3);
+}
+
+/* 米白纸面板：深墨蓝厚边与硬阴影。 */
+.plate {
+  position: relative;
+  padding: 20px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow:
+    0 6px 0 var(--ink),
+    0 10px 0 rgba(8, 25, 39, .18),
+    inset 0 2px 0 rgba(255, 255, 255, .88);
+}
+
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--teal) rgba(20, 46, 69, .12);
+}
+
+.scroll::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.scroll::-webkit-scrollbar-track {
+  background: rgba(20, 46, 69, .1);
+  border-radius: 999px;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  background-color: var(--teal);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--navy);
+}
+
+.scroll::-webkit-scrollbar-thumb:active {
+  background-color: var(--ink);
+}
+
+.scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}

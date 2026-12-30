@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07131d">
+  <meta name="description" content="《风铳旅团》是一款单机原创的云海远征游戏，驾驶风铳、结识伙伴、穿越群岛。">
+  <title>风铳旅团</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="camp.css">
+  <link rel="stylesheet" href="travel.css">
+  <link rel="stylesheet" href="fight.css">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="help.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="keys.css">
+  <link rel="stylesheet" href="deck.css">
+  <link rel="stylesheet" href="market.css">
+  <link rel="stylesheet" href="drag.css">
+  <link rel="stylesheet" href="atelier.css">
+  <link rel="stylesheet" href="curtain.css">
+  <link rel="stylesheet" href="codex.css">
+</head>
+<body>
+  <div id="rotate-hint" class="shell-rotate-hint" role="status" aria-live="polite">
+    <span class="shell-rotate-mark" aria-hidden="true"></span>
+    <span>横屏游玩，海风与准星更舒展</span>
+  </div>
+
+  <div id="game" data-boot="loading">
+    <div id="shell-boot" class="shell-boot" role="status" aria-live="polite">
+      <div class="shell-boot-art" aria-hidden="true">
+        <svg viewBox="0 0 320 156" width="320" height="156" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#142e45" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M154 82 C118 38 70 30 20 46 C58 56 86 78 102 106 C118 96 138 90 154 82 Z" fill="#fffdf2"/>
+            <path d="M166 82 C202 38 250 30 300 46 C262 56 234 78 218 106 C202 96 182 90 166 82 Z" fill="#fffdf2"/>
+            <path d="M154 88 C122 100 104 120 94 140 C116 134 138 126 156 112 Z" fill="#6fead4"/>
+            <path d="M166 88 C198 100 216 120 226 140 C204 134 182 126 164 112 Z" fill="#6fead4"/>
+            <path d="M110 112 L132 102 M100 124 L122 113" stroke="#037e85" stroke-width="4"/>
+            <path d="M210 112 L188 102 M220 124 L198 113" stroke="#037e85" stroke-width="4"/>
+            <circle cx="160" cy="82" r="34" fill="#ffbf39"/>
+            <circle cx="160" cy="82" r="24" fill="#fff7dd"/>
+            <path d="M160 50 L168 76 L192 82 L168 88 L160 114 L152 88 L128 82 L152 76 Z" fill="#cc4438" stroke-width="4"/>
+            <circle cx="160" cy="82" r="6" fill="#142e45"/>
+            <path d="M68 76 C96 62 119 61 139 67 M92 98 C113 88 132 86 146 88" stroke="#b7842b" stroke-width="4"/>
+            <path d="M252 76 C224 62 201 61 181 67 M228 98 C207 88 188 86 174 88" stroke="#b7842b" stroke-width="4"/>
+          </g>
+        </svg>
+      </div>
+      <p class="shell-boot-kicker">原创单机 · 云海远征</p>
+      <h1 class="shell-boot-title">风铳旅团</h1>
+      <p class="shell-boot-text">正在展开航图，校准风铳…</p>
+      <div class="shell-boot-bar" aria-hidden="true"><i></i></div>
+    </div>
+
+    <div id="shell-boot-error" class="shell-boot shell-boot-error" role="alert" hidden>
+      <div class="shell-boot-art shell-boot-art-error" aria-hidden="true">
+        <svg viewBox="0 0 240 156" width="240" height="156" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <g stroke="#142e45" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M56 122 C34 104 28 76 42 52" stroke="#cc4438"/>
+            <path d="M184 122 C206 104 212 76 198 52" stroke="#cc4438"/>
+            <circle cx="120" cy="78" r="46" fill="#fff7dd"/>
+            <circle cx="120" cy="78" r="32" fill="#ffbf39"/>
+            <path d="M120 48 L130 74 L104 104 L110 84 Z" fill="#cc4438" stroke-width="4"/>
+            <circle cx="120" cy="78" r="7" fill="#142e45"/>
+            <path d="M84 116 L64 138 M156 116 L176 138" stroke="#cc4438" stroke-width="7"/>
+            <path d="M62 42 L82 54 M178 42 L158 54" stroke="#037e85" stroke-width="5"/>
+          </g>
+        </svg>
+      </div>
+      <p class="shell-boot-kicker">航图暂时中断</p>
+      <h1 class="shell-boot-title shell-boot-title-small">先别急，风还在</h1>
+      <p id="shell-boot-error-text" class="shell-boot-text">加载时遇到了一点问题。</p>
+      <p class="shell-boot-hint">请确认本地文件完整放在同一目录；重新整备不会清除已有存档。</p>
+      <button id="shell-boot-retry" class="shell-boot-retry" type="button">重新整备</button>
+    </div>
+
+    <div id="shell-popups" class="shell-popups"></div>
+    <div id="shell-toasts" class="shell-toasts" role="status" aria-live="polite"></div>
+  </div>
+
+  <noscript>
+    <div class="shell-noscript">需要启用 JavaScript 才能进入《风铳旅团》。</div>
+  </noscript>
+
+  <script src="data.js"></script>
+  <script src="physics.js"></script>
+  <script src="cards.js"></script>
+  <script src="run.js"></script>
+  <script src="battle.js"></script>
+  <script src="audio.js"></script>
+  <script src="ui.js"></script>
+  <script src="sprites.js"></script>
+  <script src="field.js"></script>
+  <script src="wear.js"></script>
+  <script src="host.js"></script>
+  <script src="keys.js"></script>
+  <script src="help.js"></script>
+  <script src="home.js"></script>
+  <script src="prompts.js"></script>
+  <script src="cutout.js"></script>
+  <script src="pixel.js"></script>
+  <script src="pen.js"></script>
+  <script src="ink.js"></script>
+  <script src="atelier.js"></script>
+  <script src="studio.js"></script>
+  <script src="codex.js"></script>
+  <script src="deck.js"></script>
+  <script src="market.js"></script>
+  <script src="drag.js"></script>
+  <script src="camp.js"></script>
+  <script src="travel.js"></script>
+  <script src="curtain.js"></script>
+  <script src="fight.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
