@@ -500,6 +500,20 @@
       return WEAR_FILL_MODES.filter(function (m) { return !hasModeImage(ch, m); });
     }
 
+    function allMissingJobs() {
+      const jobs = [];
+      const list = allChars();
+      for (let i = 0; i < list.length; i += 1) {
+        const ch = list[i];
+        if (!ch) continue;
+        for (let j = 0; j < ALL_MODES.length; j += 1) {
+          const mode = ALL_MODES[j];
+          if (!hasModeImage(ch, mode)) jobs.push({ name: ch.name, mode: mode });
+        }
+      }
+      return jobs;
+    }
+
     function builtinPrompt(look) {
       const prompts = W.Prompts;
       if (!prompts) return '';
@@ -649,7 +663,7 @@
     function paintModeNote(mode, genMode) {
       const pixel = genMode === 'pixel';
       if (mode === 'host') {
-        return pixel ? '使用邻舍的 ComfyUI，请确认邻舍配置指向本机；像素 LoRA 需在邻舍工作流中配置，游戏不会直载 LoRA；成片归档到邻舍相册。' : '使用邻舍的 ComfyUI，请确认邻舍配置指向本机；成片归档到邻舍相册。';
+        return pixel ? '使用邻舍的 ComfyUI，请确认邻舍配置指向本机；像素小人会由本游戏扩展直载并自动注入像素 LoRA，成片归档到邻舍相册。' : '使用邻舍的 ComfyUI，请确认邻舍配置指向本机；带 LoRA 时由本游戏扩展直载 LoRA，成片归档到邻舍相册。';
       }
       const tmpl = mode === 'base' ? 'Anima Base' : 'Anima Turbo';
       return pixel ? '本机 ComfyUI 生图，内置 ' + tmpl + ' 独立模板；像素按画室设置套用模板与 LoRA，成片随游戏存档。' : '本机 ComfyUI 生图，内置 ' + tmpl + ' 独立模板，不读邻舍工作流；成片随游戏存档。';
@@ -952,8 +966,8 @@
         return '该档位尚未解锁：不显示预览图；封存后写入「' + (MODE_LABEL[p.mode] || '战损') + '」档并保存，战斗达到此档时使用，不会提前解锁图鉴。';
       }
       const archive = p.paintMode === 'host'
-        ? (p.mode === 'pixel' ? '成片归档到邻舍相册，像素 LoRA 需已在邻舍工作流中配置。' : '成片归档到邻舍相册。')
-        : (p.mode === 'pixel' ? '像素成片随游戏存档保存，已自动套用小镇 LoRA。' : '成片随游戏存档保存。');
+        ? (p.mode === 'pixel' ? '成片归档到邻舍相册，已自动注入像素 LoRA。' : '成片归档到邻舍相册。')
+        : (p.mode === 'pixel' ? '像素成片随游戏存档保存，已自动注入像素 LoRA。' : '成片随游戏存档保存。');
       if (p.mode === 'pixel') return '确认后写入像素覆盖并保存，上战场自动使用；' + archive;
       return '确认后写入' + (MODE_LABEL[p.mode] || '立绘') + '覆盖并保存；' + archive;
     }
@@ -971,10 +985,11 @@
     function batchProgressHtml() {
       const b = state.batch;
       if (!b || !b.active) return '';
-      const label = MODE_LABEL[b.current] || '战损';
+      const label = b.all ? String(b.current || '') : (MODE_LABEL[b.current] || '战损');
       const stopText = b.stopRequested ? '当前张完成后停止' : '停止后续';
+      const verb = b.all ? '补齐缺失立绘' : (b.overwrite ? '重绘战损' : '补齐战损');
       return '<div class="st-batch" data-role="batch-progress" role="status">'
-        + '<div class="st-batch-head"><span class="st-spin" aria-hidden="true"></span><strong>正在' + (b.overwrite ? '重绘战损' : '补齐战损') + ' ' + b.saved + ' / ' + b.total + '</strong></div>'
+        + '<div class="st-batch-head"><span class="st-spin" aria-hidden="true"></span><strong>正在' + verb + ' ' + b.saved + ' / ' + b.total + '</strong></div>'
         + '<p class="st-batch-note">' + esc('正在处理：' + label + '（第 ' + b.index + ' / ' + b.total + ' 张）· 已保存 ' + b.saved + ' 张 · 未解锁档位仅封存、不显示预览图') + '</p>'
         + '<button type="button" class="st-ghost-btn" data-action="batch-stop"' + (b.stopRequested ? ' disabled' : '') + '>' + stopText + '</button>'
         + '</div>';
@@ -1125,7 +1140,7 @@
       reg.roster.innerHTML = ''
         + '<div class="st-roster-head">'
         +   '<div><span class="st-kicker">角色名册</span><h3>' + esc(GROUP_TITLE[state.cat] || '角色名册') + '</h3></div>'
-        +   '<span class="st-roster-count">共 ' + list.length + ' 位</span>'
+        +   '<span class="st-roster-side"><button type="button" class="st-batch-all" data-action="batch-all"' + (hardBusy() ? ' disabled' : '') + ' title="为画册里所有角色补齐缺失的立绘档位（完好/轻损/战损/重损/倒地/像素），不覆盖已有立绘；未解锁档位仅封存、不预览，可随时停止" aria-label="一键补齐所有缺失立绘">' + icon('refresh', 15) + '<span>一键补齐缺失立绘</span></button><span class="st-roster-count">共 ' + list.length + ' 位</span></span>'
         + '</div>'
         + '<div class="st-cat-tabs" role="tablist" aria-label="角色分类">'
         +   catTab('team', '队员', teamCount) + catTab('enemy', '敌人', enemyCount) + catTab('custom', '邻舍', customCount)
@@ -1257,6 +1272,9 @@
         +     '<strong title="' + esc(ch.name) + '">' + esc(ch.name) + '</strong>'
         +   '</div>'
         +   '<div class="st-target-side">'
+        +     (ch.kind === 'cast'
+              ? '<button type="button" class="st-restore-btn" data-action="cast-rename"' + (busy ? ' disabled' : '') + ' title="给内置角色改名：不删除内置角色；画册、角色偏好与存档里的队伍会同步改名">' + icon('gear', 15) + '<span>改名</span></button>'
+              : '')
         +     (hasEdit
               ? '<span class="st-applied-tag">' + (lockedMode ? esc(modeTitle) + '已封存' : esc(modeTitle) + '已重绘') + '</span>'
                 + '<button type="button" class="st-restore-btn" data-action="restore" data-mode="' + genMode + '"' + (busy ? ' disabled' : '') + ' title="恢复该档位的默认/备用外观（不影响其他档位）">' + icon('refresh', 15) + '<span>' + (genMode === 'pixel' ? '恢复备用' : '恢复默认') + '</span></button>'
@@ -1874,6 +1892,165 @@
         : '已恢复「' + esc(target.name) + '」的' + MODE_LABEL[mode] + '默认立绘');
     }
 
+    async function runBatchAll(batch) {
+      const token = batch.token;
+      const host = W.Host;
+      try {
+        for (let i = 0; i < batch.jobs.length; i += 1) {
+          if (!state.alive || token !== state.batchToken) return;
+          if (batch.stopRequested) break;
+          const job = batch.jobs[i];
+          const target = findChar(job.name);
+          if (!target) throw new Error('「' + job.name + '」已不在画册中，已停止补齐。');
+          if (hasModeImage(target, job.mode)) continue;
+          batch.current = job.name + ' · ' + (MODE_LABEL[job.mode] || job.mode);
+          batch.index = i + 1;
+          renderDesk();
+          scrollDeskBottom();
+          let req;
+          try {
+            req = atelier.request(target, job.mode);
+          } catch (reqErr) {
+            throw new Error('「' + job.name + ' · ' + (MODE_LABEL[job.mode] || job.mode) + '」准备失败：' + errorText(reqErr, '外观词或绘图设置尚未就绪'));
+          }
+          if (!req || typeof req.prompt !== 'string' || !req.prompt.trim()) {
+            throw new Error('「' + job.name + '」外观词为空，已停止补齐。');
+          }
+          const raw = await host.image(a.profile, a.r || null, req.prompt, req.negative, job.mode, {
+            loras: req.loras,
+            seed: req.seed,
+            receipt: true
+          });
+          if (!state.alive || token !== state.batchToken) return;
+          const receipt = normalizeReceipt(raw, req.seed);
+          const safeUrl = safeHostUrl(receipt.url);
+          if (!safeUrl) throw new Error('生成结果未返回有效的图片地址，已停止补齐。');
+          receipt.url = safeUrl;
+          try {
+            if (atelier && typeof atelier.receipt === 'function') atelier.receipt(target, receipt);
+          } catch (receiptErr) { /* receipt display must not block saving */ }
+          if (job.mode === 'pixel' && W.Pixel && typeof W.Pixel.load === 'function') {
+            let pixelOk = false;
+            try { pixelOk = !!(await W.Pixel.load(safeUrl)); } catch (pixErr) { pixelOk = false; }
+            if (!state.alive || token !== state.batchToken) return;
+            if (!pixelOk) throw new Error('「' + job.name + '」像素图加载失败，原像素未改变，已停止补齐。');
+          }
+          const now = findChar(job.name);
+          if (!now) throw new Error('「' + job.name + '」已不在画册中，已停止补齐。');
+          const profile = a.profile;
+          const prevEdits = cloneJson(Array.isArray(profile.edits) ? profile.edits : []);
+          profile.edits = buildEditsWithMode(profile.edits, now.name, job.mode, safeUrl);
+          let saved;
+          try {
+            saved = await trySave();
+          } catch (saveErr) {
+            saved = { ok: false, msg: errorText(saveErr, '') };
+          }
+          if (!state.alive || token !== state.batchToken) return;
+          if (!saved.ok) {
+            profile.edits = prevEdits;
+            throw new Error((saved.msg ? '保存失败：' + saved.msg + '。' : '保存失败。') + '当前张未写入，此前已保存的图不受影响。');
+          }
+          batch.saved += 1;
+        }
+
+        if (!state.alive || token !== state.batchToken) return;
+        const stoppedEarly = batch.stopRequested && batch.saved < batch.total;
+        state.generating = false;
+        state.batch = null;
+        state.error = '';
+        state.errorTitle = '';
+        play('merge');
+        renderHeaderStatus();
+        renderAll();
+        scrollDeskBottom();
+        if (!state.alive) return;
+        toast(stoppedEarly
+          ? '已停止补齐缺失立绘：本次保存 ' + batch.saved + '/' + batch.total + ' 张，可稍后重试'
+          : '已补齐缺失立绘 ' + batch.saved + ' 张并保存');
+      } catch (err) {
+        if (!state.alive || token !== state.batchToken) return;
+        state.generating = false;
+        state.batch = null;
+        state.error = errorText(err, '一键补齐中断，已保存的图不受影响，可稍后重试。');
+        state.errorTitle = '一键补齐未完成';
+        renderHeaderStatus();
+        renderAll();
+        scrollDeskBottom();
+        if (!state.alive) return;
+        toast('一键补齐中断，已保存 ' + batch.saved + ' 张，可稍后重试');
+      }
+    }
+
+    async function handleBatchAll() {
+      if (hardBusy()) { toast('当前操作进行中，请稍候'); return; }
+      if (state.loadingPeople) { toast('邻舍角色读取中，请稍候'); return; }
+      if (state.preview) { toast('请先确认或放弃当前预览'); return; }
+      const jobs = allMissingJobs();
+      if (!jobs.length) { toast('画册里所有角色的立绘都已齐全'); return; }
+      if (!hostOnline()) {
+        state.error = offlineError('连接 ComfyUI 一键补齐立绘');
+        state.errorTitle = '无法补齐缺失立绘';
+        renderHeaderStatus();
+        renderDesk();
+        scrollDeskBottom();
+        toast('当前离线，画册仍可正常浏览');
+        return;
+      }
+      const host = W.Host;
+      if (!host || typeof host.image !== 'function') {
+        state.error = 'ComfyUI 重绘接口不可用，画册仍可正常浏览。';
+        state.errorTitle = '无法补齐缺失立绘';
+        renderDesk();
+        scrollDeskBottom();
+        toast('ComfyUI 重绘接口不可用');
+        return;
+      }
+      const paint = paintForRequest();
+      if (!paint.ok) {
+        state.error = paint.message;
+        state.errorTitle = '端口不合法';
+        renderDesk();
+        toast('端口不合法，请填写 1024–65535 之间的整数');
+        return;
+      }
+      const names = [];
+      const seen = {};
+      jobs.forEach(function (job) {
+        if (!seen[job.name]) { seen[job.name] = true; names.push(job.name); }
+      });
+      const message = '将检查画册里 ' + names.length + ' 位角色，为缺失的立绘档位逐张生成并保存，共 ' + jobs.length + ' 张（完好、轻损、战损、重损、倒地、像素小人）。不会覆盖已有立绘，未解锁档位仅封存、不显示预览图；可随时停止。是否继续？';
+      let confirmed = false;
+      try {
+        confirmed = await a.confirm('一键补齐缺失立绘', message, '开始补齐（' + jobs.length + ' 张）');
+      } catch (e) {
+        confirmed = false;
+      }
+      if (!state.alive) return;
+      if (!confirmed) return;
+      const batch = {
+        token: ++state.batchToken,
+        all: true,
+        jobs: jobs,
+        current: jobs[0].name + ' · ' + (MODE_LABEL[jobs[0].mode] || jobs[0].mode),
+        index: 1,
+        total: jobs.length,
+        saved: 0,
+        stopRequested: false,
+        active: true,
+        overwrite: false
+      };
+      state.batch = batch;
+      state.generating = true;
+      state.error = '';
+      state.errorTitle = '';
+      play('tap');
+      renderHeaderStatus();
+      renderAll();
+      scrollDeskBottom();
+      runBatchAll(batch);
+    }
+
     function handleBatchStop() {
       if (!state.batch || !state.batch.active || state.batch.stopRequested) return;
       state.batch.stopRequested = true;
@@ -2313,6 +2490,172 @@
         if (!used[i]) return i;
       }
       return 6;
+    }
+
+    function validateCastName(name, look, ignoreName) {
+      const clean = String(name || '').trim();
+      if (!clean) return '先给角色起个名字。';
+      if (Array.from(clean).length > MAX_NAME_LEN) return '角色名称不能超过 ' + MAX_NAME_LEN + ' 字。';
+      const key = nameKey(clean);
+      if (!key) return '角色名称无效。';
+      if (ignoreName && nameKey(ignoreName) === key) return '';
+      const ignoreKey = ignoreName ? nameKey(ignoreName) : '';
+      const list = allChars();
+      for (let i = 0; i < list.length; i += 1) {
+        const item = list[i];
+        if (item && item.kind === 'cast' && Number(item.look) === Number(look)) continue;
+        if (item && nameKey(item.name) === key) return '画册里已经有同名角色或敌人了，换一个名字。';
+      }
+      if (teamKeys()[key] && key !== ignoreKey) return '这个名字正被你当前的队伍使用，换一个名字。';
+      return '';
+    }
+
+    function renameEntriesKey(list, oldName, newName) {
+      const oldKey = nameKey(oldName);
+      return (Array.isArray(list) ? list : []).map(function (entry) {
+        if (entry && typeof entry.name === 'string' && nameKey(entry.name) === oldKey) {
+          return Object.assign({}, entry, { name: newName });
+        }
+        return entry;
+      });
+    }
+
+    function renameRunStrings(node, oldName, newName) {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i += 1) {
+          const cur = node[i];
+          if (typeof cur === 'string') {
+            if (cur === oldName) node[i] = newName;
+          } else if (cur && typeof cur === 'object') {
+            renameRunStrings(cur, oldName, newName);
+          }
+        }
+        return;
+      }
+      const keys = Object.keys(node);
+      for (let i = 0; i < keys.length; i += 1) {
+        const k = keys[i];
+        const cur = node[k];
+        if (typeof cur === 'string') {
+          if (cur === oldName) node[k] = newName;
+        } else if (cur && typeof cur === 'object') {
+          renameRunStrings(cur, oldName, newName);
+        }
+      }
+    }
+
+    function handleCastRename() {
+      if (hardBusy()) { toast('当前操作进行中，请稍候'); return; }
+      const ch = ensureSelection();
+      if (!ch || ch.kind !== 'cast') { toast('请先选中一个内置角色'); return; }
+      const oldName = ch.name;
+      const look = Number(ch.look);
+      const html = '<div class="st-foe-modal st-cast-modal">'
+        + '<p class="st-foe-modal-lead">给内置角色「' + esc(oldName) + '」改名：只改显示名称，内置角色与机制全部保留；画册立绘、角色偏好和当前队伍会同步改名。</p>'
+        + '<label class="st-foe-field"><span>角色名称 <small>最多 ' + MAX_NAME_LEN + ' 字</small></span>'
+        + '<input type="text" class="st-foe-input" data-cast="name" maxlength="' + MAX_NAME_LEN + '" autocomplete="off" spellcheck="false" value="' + esc(oldName) + '"></label>'
+        + '<p class="st-foe-modal-error" data-cast="error" role="alert" hidden></p>'
+        + '<div class="st-modal-actions">'
+        +   '<button type="button" class="btn hot" data-cast-act="save">保存改名</button>'
+        +   '<button type="button" class="btn slim" data-cast-act="cancel">取消</button>'
+        + '</div>'
+        + '</div>';
+      try {
+        a.modal('内置角色改名', html, function (bodyEl, close) {
+          const wrap = bodyEl && bodyEl.querySelector ? (bodyEl.querySelector('.st-cast-modal') || bodyEl) : bodyEl;
+          if (!wrap) return;
+          const nameInput = wrap.querySelector('[data-cast="name"]');
+          const errEl = wrap.querySelector('[data-cast="error"]');
+          const local = { busy: false };
+          function setErr(msg) { if (!errEl) return; errEl.textContent = msg || ''; errEl.hidden = !msg; }
+          function setBtns(on) {
+            const btns = wrap.querySelectorAll('[data-cast-act]');
+            for (let i = 0; i < btns.length; i += 1) btns[i].disabled = !!on;
+          }
+          async function doSave() {
+            if (local.busy) return;
+            const nm = nameInput ? String(nameInput.value || '').trim() : '';
+            const invalid = validateCastName(nm, look, oldName);
+            if (invalid) { setErr(invalid); if (nameInput) nameInput.focus(); return; }
+            if (nm === oldName) { try { close(); } catch (e) { /* ignore */ } return; }
+            if (!state.alive) return;
+            if (hardBusy()) { setErr('当前有生成或保存操作进行中，请稍候。'); return; }
+            const target = findChar(oldName);
+            if (!target || target.kind !== 'cast') { setErr('这个角色已不在画册里了，请关闭后重试。'); return; }
+            local.busy = true;
+            state.saving = true;
+            setErr('');
+            setBtns(true);
+            const profile = a.profile;
+            const prevEdits = cloneJson(Array.isArray(profile.edits) ? profile.edits : []);
+            const prevWear = cloneJson(Array.isArray(profile.wear) ? profile.wear : []);
+            const prevBrush = cloneJson(Array.isArray(profile.brush) ? profile.brush : []);
+            const prevUnlocked = cloneJson(Array.isArray(profile.unlocked) ? profile.unlocked : []);
+            const hadCastNames = Object.prototype.hasOwnProperty.call(profile, 'castNames');
+            const prevCastNames = hadCastNames ? cloneJson(profile.castNames) : undefined;
+            const prevRun = a.r ? cloneJson(a.r) : null;
+            const D = W.D || {};
+            const dCast = Array.isArray(D.cast) && D.cast[look] ? D.cast[look] : null;
+            const prevDName = dCast ? dCast.name : '';
+            profile.edits = renameEntriesKey(profile.edits, oldName, nm);
+            profile.wear = renameEntriesKey(profile.wear, oldName, nm);
+            profile.brush = renameEntriesKey(profile.brush, oldName, nm);
+            if (Array.isArray(profile.unlocked)) {
+              profile.unlocked = profile.unlocked.map(function (u) { return nameKey(u) === nameKey(oldName) ? nm : u; });
+            }
+            if (!profile.castNames || typeof profile.castNames !== 'object' || Array.isArray(profile.castNames)) profile.castNames = {};
+            profile.castNames[String(look)] = nm;
+            if (dCast) dCast.name = nm;
+            if (a.r && typeof a.r === 'object') renameRunStrings(a.r, oldName, nm);
+            let saved;
+            try { saved = await trySave(); } catch (saveErr) { saved = { ok: false, msg: errorText(saveErr, '') }; }
+            state.saving = false;
+            if (!state.alive) return;
+            if (!saved.ok) {
+              profile.edits = prevEdits;
+              profile.wear = prevWear;
+              if (Array.isArray(prevBrush)) profile.brush = prevBrush;
+              else delete profile.brush;
+              profile.unlocked = prevUnlocked;
+              if (hadCastNames) profile.castNames = prevCastNames;
+              else delete profile.castNames;
+              if (prevRun) a.r = prevRun;
+              if (dCast) dCast.name = prevDName;
+              local.busy = false;
+              setBtns(false);
+              setErr((saved.msg ? '保存失败：' + saved.msg + '。' : '保存失败。') + '改名未写入，存档没有被修改，请稍后重试。');
+              return;
+            }
+            local.busy = false;
+            try { if (atelier && typeof atelier.forget === 'function') atelier.forget(oldName); } catch (e) { /* ignore */ }
+            if (state.preview && (state.preview.name === oldName || state.preview.name === nm)) state.preview = null;
+            try { close(); } catch (e2) { /* ignore */ }
+            if (state.cat === 'enemy' && look < 6) state.cat = 'team';
+            if (state.cat === 'team' && look >= 6) state.cat = 'enemy';
+            state.tab = 'redraw';
+            state.sel = nm;
+            state.mode = 'normal';
+            state.genMode = 'normal';
+            state.error = '';
+            state.errorTitle = '';
+            play('tap');
+            toast('已把内置角色「' + oldName + '」改名为「' + nm + '」');
+            renderAll({ scrollSel: true });
+          }
+          wrap.addEventListener('click', function (ev) {
+            const btn = ev.target && ev.target.closest ? ev.target.closest('[data-cast-act]') : null;
+            if (!btn) return;
+            ev.preventDefault();
+            const act = btn.getAttribute('data-cast-act');
+            if (act === 'cancel') { try { close(); } catch (e) { /* ignore */ } return; }
+            if (act === 'save') { doSave(); return; }
+          });
+          if (nameInput && typeof nameInput.focus === 'function') { try { nameInput.focus(); nameInput.select(); } catch (e) { /* ignore */ } }
+        }, 520);
+      } catch (e) {
+        toast('无法打开改名窗口');
+      }
     }
 
     function openFoeEditor(mode) {
@@ -2981,6 +3324,10 @@
         handleRerollWear();
       } else if (action === 'batch-stop') {
         handleBatchStop();
+      } else if (action === 'batch-all') {
+        handleBatchAll();
+      } else if (action === 'cast-rename') {
+        handleCastRename();
       } else if (action === 'apply-preview') {
         handleApplyPreview();
       } else if (action === 'discard-preview') {

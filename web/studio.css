@@ -616,6 +616,27 @@
   transform-origin: left center;
 }
 
+/* 1.0.15：一键补齐缺失立绘 */
+.st-roster-side { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.st-batch-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  background: #f2c14e;
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.st-batch-all:hover:not(:disabled) { background: #ffd76a; }
+.st-batch-all:disabled { opacity: .5; cursor: not-allowed; }
+
 .st-roster-count {
   flex: 0 0 auto;
   padding-bottom: 2px;

@@ -4,6 +4,10 @@ import * as fsp from 'node:fs/promises';
 import path from 'node:path';
 
 const GAME_ID = 'windshot-brigade';
+const GAME_VERSION = '1.0.15';
+const UPDATE_REPO = 'PieteIna123/windshot-brigade';
+const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/game.json';
+const UPDATE_TIMEOUT_MS = 8000;
 const PREVIEW_NODE = '9';
 const TOTAL_TIMEOUT_MS = 8 * 60 * 1000;
 const POLL_INTERVAL_MS = 1000;
@@ -556,6 +560,57 @@ async function getNodeInfo(job, nodeClass) {
   return info;
 }
 
+function compareVersions(a, b) {
+  const pa = String(a || '').split('.').map(function (part) { const n = parseInt(part, 10); return Number.isFinite(n) ? n : 0; });
+  const pb = String(b || '').split('.').map(function (part) { const n = parseInt(part, 10); return Number.isFinite(n) ? n : 0; });
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
+}
+
+async function handleUpdateCheck(_req, res) {
+  const controller = new AbortController();
+  const timer = setTimeout(function () { controller.abort(); }, UPDATE_TIMEOUT_MS);
+  try {
+    const response = await fetch(UPDATE_MANIFEST_URL + '?t=' + Date.now(), {
+      method: 'GET',
+      headers: { 'Accept': 'application/json', 'User-Agent': 'windshot-brigade/' + GAME_VERSION },
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      res.json({ ok: false, current: GAME_VERSION, latest: '', hasUpdate: false, repo: UPDATE_REPO, error: '仓库清单读取失败（HTTP ' + response.status + '）' });
+      return;
+    }
+    const data = await response.json();
+    const latest = data && typeof data.version === 'string' ? data.version.trim() : '';
+    if (!latest) {
+      res.json({ ok: false, current: GAME_VERSION, latest: '', hasUpdate: false, repo: UPDATE_REPO, error: '仓库清单缺少版本号' });
+      return;
+    }
+    const hasUpdate = compareVersions(latest, GAME_VERSION) > 0;
+    res.json({
+      ok: true,
+      current: GAME_VERSION,
+      latest: latest,
+      hasUpdate: hasUpdate,
+      repo: UPDATE_REPO,
+      repoUrl: 'https://github.com/' + UPDATE_REPO,
+      note: hasUpdate
+        ? '有新版本 ' + latest + ' 可更新。更新只替换游戏文件，角色档案、存档与随档图片不会丢失。'
+        : '当前已是最新版本 ' + GAME_VERSION + '。'
+    });
+  } catch (error) {
+    res.json({ ok: false, current: GAME_VERSION, latest: '', hasUpdate: false, repo: UPDATE_REPO, error: '无法连接 GitHub，请检查网络或邻舍代理设置后重试' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function precheckModels(job, input) {
   const { kind, mode, loras } = input;
   const unetFile = mode === 'turbo' ? MODELS.unetTurbo : MODELS.unetBase;
@@ -582,7 +637,9 @@ async function precheckModels(job, input) {
       const pixelKey = lora === null ? null : normalizeLoraPath(lora);
       for (const item of loras) {
         if (kind === 'pixel' && pixelKey !== null && item.key === pixelKey) {
-          throw makeError('bad_request');
+          // 像素 LoRA 已由节点 10 固定注入（强度 1.0）；用户又勾了同一路径时不重复挂载，仅回执一次以匹配前端请求。
+          charLoras.push({ path: item.path, weight: item.weight, skip: true });
+          continue;
         }
         const chosen = chooseLoraExact(choices, item);
         charLoras.push({ path: chosen, weight: item.weight });
@@ -675,6 +732,7 @@ function buildGraph(input, refs, seed) {
   for (let i = 0; i < refs.charLoras.length; i += 1) {
     const nodeId = String(11 + i);
     const lora = refs.charLoras[i];
+    if (lora && lora.skip === true) continue;
     graph[nodeId] = {
       class_type: 'LoraLoaderModelOnly',
       inputs: {
@@ -1403,6 +1461,7 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
   router.post('/paint', handlePaint);
   router.post('/loras', handleLoras);
   router.post('/bindings', handleBindings);
+  router.post('/update-check', handleUpdateCheck);
 
   return {
     onUnload() {

@@ -562,7 +562,7 @@
       if (!pen || typeof pen.original !== 'function') {
         return Promise.reject(new Error('邻舍原词接口不可用'));
       }
-      return Promise.resolve(pen.original(name));
+      return Promise.resolve(pen.original(name, { allowBuiltin: false }));
     }
 
     function callHostBindings(name) {
@@ -841,11 +841,22 @@
       };
     }
 
+    function ensureNormalFullBody(item, mode) {
+      if (!item || normalizeMode(mode) !== 'normal') return item;
+      const extras = isRecord(item.extras) ? item.extras : {};
+      const normalExtra = typeof extras.normal === 'string' ? extras.normal : '';
+      const source = typeof item.prompt === 'string' ? item.prompt : '';
+      if (/\bfull\s+body\b/i.test(source + ' ' + normalExtra)) return item;
+      extras.normal = normalExtra ? 'full body, ' + normalExtra : 'full body';
+      item.extras = extras;
+      return item;
+    }
+
     function composeDraft(draft, mode) {
       if (hasTempInvalid(draft)) {
         throw new Error('输入框中有待修正的 seed 或 LoRA 权重，请先修正。');
       }
-      const item = preferenceItemFromDraft(draft);
+      const item = ensureNormalFullBody(preferenceItemFromDraft(draft), mode);
       const seen = Object.create(null);
       for (let i = 0; i < item.loras.length; i += 1) {
         const path = item.loras[i].path;
@@ -909,7 +920,7 @@
     function loraPickHtml(draft) {
       const list = Array.isArray(draft.loraList) ? draft.loraList : [];
       const loading = !!draft.loraListLoading;
-      const disabled = loading || isHostMode() || list.length === 0 || draft.loras.length >= MAX_LORAS;
+      const disabled = loading || list.length === 0 || draft.loras.length >= MAX_LORAS;
       let label = '尚未读取本机列表';
       if (loading) label = '读取中…';
       else if (list.length) label = '从本机列表选择（' + list.length + ' 项）';
@@ -935,37 +946,37 @@
       const disabled = readBusy() || pendingNow() || draft.reading || filling;
       const rereadDisabled = readBusy() || pendingNow() || draft.reading;
       const isFoe = draft.kind === 'foe';
+      const isCast = draft.kind === 'cast';
       return '<div class="at-ai-row">'
-        + '<button type="button" class="btn sea at-ai-btn" data-action="ai-fill"' + (disabled ? ' disabled' : '') + ' aria-busy="' + (filling ? 'true' : 'false') + '" title="' + (isFoe ? '仅主动点击时调用；按「敌人设定」由 AI 生成外观、体型与六个档位的提示词；不会自动生图或保存' : '仅主动点击时调用；读取邻舍人设外观，由 AI 生成外观、体型与六个档位的提示词；不会自动生图或保存') + '">'
+        + '<button type="button" class="btn sea at-ai-btn" data-action="ai-fill"' + (disabled ? ' disabled' : '') + ' aria-busy="' + (filling ? 'true' : 'false') + '" title="' + (isFoe ? '仅主动点击时调用；按「敌人设定」由 AI 生成外观、体型与六个档位的提示词；不会自动生图或保存' : (isCast ? '仅主动点击时调用；以内置默认外观词为来源，由 AI 生成外观、体型与六个档位的提示词；不会自动生图或保存' : '仅主动点击时调用；读取邻舍人设外观，由 AI 生成外观、体型与六个档位的提示词；不会自动生图或保存')) + '">'
         + (filling ? '<span class="at-spin" aria-hidden="true"></span><span>AI 填词中…</span>' : '<span>AI 生成全套提示词</span>')
         + '</button>'
-        + (isFoe ? '' : '<button type="button" class="at-btn" data-at="reread"' + (rereadDisabled ? ' disabled' : '') + ' title="重读邻舍原词与本机绑定：覆盖前确认，保留读取期间的编辑、seed 与 DIY 提示词">重读邻舍原词和绑定</button>')
+        + (isFoe ? '' : '<button type="button" class="at-btn" data-at="reread"' + (rereadDisabled ? ' disabled' : '') + ' title="' + (isCast ? '重读内置默认外观词：恢复角色默认外观描述（覆盖前确认，LoRA 与 DIY 提示词保留）' : '重读邻舍原词与本机绑定：覆盖前确认，保留读取期间的编辑、seed 与 DIY 提示词') + '">' + (isCast ? '重读内置外观词' : '重读邻舍原词和绑定') + '</button>')
         + '<p class="at-ai-note">' + (isFoe
           ? '自建敌人的提示词只来自你在「编辑设定」里写的设定文字（不读邻舍人设）。点 AI 会把这份设定发给邻舍游戏模型（默认跟随主 API，可能联网），一次填好：外观词、体型/体态、完好/轻损/战损/重损/倒地/像素六档提示词。结果只填入草稿。'
-          : '默认使用人设原词。点 AI 后会读取邻舍人设的外观片段（默认跟随主 API，可能联网），一次填好：外观词、体型/体态、完好/轻损/战损/重损/倒地/像素六档提示词。结果只填入草稿。') + '</p>'
+          : (isCast
+            ? '默认使用内置外观词（不读邻舍人设）。点 AI 会把内置外观词发给邻舍游戏模型（默认跟随主 API，可能联网），一次填好：外观词、体型/体态、完好/轻损/战损/重损/倒地/像素六档提示词。结果只填入草稿。'
+            : '默认使用人设原词。点 AI 后会读取邻舍人设的外观片段（默认跟随主 API，可能联网），一次填好：外观词、体型/体态、完好/轻损/战损/重损/倒地/像素六档提示词。结果只填入草稿。')) + '</p>'
         + '</div>';
     }
 
     function hostNoteHtml() {
-      return '<p class="at-host-note" data-at="host-note" role="note">当前为「跟随邻舍」工作流：不支持游戏直载 LoRA。若本角色已有 LoRA 或本机绑定，请把上方「绘图工作流」改为「内置 Anima Turbo」（已对齐官方默认，可带角色 LoRA 生成），或先移除 LoRA。</p>';
+      return '<p class="at-host-note" data-at="host-note" role="note">当前为「跟随邻舍」工作流：普通立绘走邻舍工作流；带 LoRA 或生成像素小人时由本游戏扩展直载并注入 LoRA（像素 LoRA 始终自动注入），成片归档到邻舍相册。</p>';
     }
 
     function loraFoldHtml(draft) {
-      const isHost = isHostMode();
       const openAttr = draft.loras.length ? ' open' : '';
-      const loadDisabled = draft.loraListLoading || isHost;
-      const addDisabled = isHost || draft.loras.length >= MAX_LORAS;
+      const loadDisabled = draft.loraListLoading;
+      const addDisabled = draft.loras.length >= MAX_LORAS;
       return '<details class="at-fold at-lora"' + openAttr + '>'
         + '<summary><span>LoRA 设置</span><span class="at-sum" data-at="lora-summary">' + esc(draft.loras.length + '/' + MAX_LORAS + ' 项 · ' + loraSourceLabel(draft)) + '</span></summary>'
         + '<div class="at-fold-body">'
         +   '<div class="at-lora-tools">'
         +     '<div class="at-lora-pick-wrap" data-at="lora-pick-wrap">' + loraPickHtml(draft) + '</div>'
-        +     '<button type="button" class="at-btn at-btn-sm" data-at="load-loras"' + (loadDisabled ? ' disabled' : '') + ' title="' + (isHost ? '跟随邻舍模式不支持游戏直载 LoRA' : '点击后才读取本机可选 LoRA 列表') + '">' + (draft.loraListLoading ? '读取中…' : '读取本机 LoRA 列表') + '</button>'
+        +     '<button type="button" class="at-btn at-btn-sm" data-at="load-loras"' + (loadDisabled ? ' disabled' : '') + ' title="点击后才读取本机可选 LoRA 列表">' + (draft.loraListLoading ? '读取中…' : '读取本机 LoRA 列表') + '</button>'
         +     '<button type="button" class="at-btn at-btn-sm" data-at="lora-add"' + (addDisabled ? ' disabled' : '') + ' title="手动添加一条相对路径 LoRA">添加手填</button>'
         +   '</div>'
-        +   '<p class="at-lora-note">' + (isHost
-          ? '跟随邻舍模式不支持游戏直载 LoRA；可移除现有项，但不能新增或读取本机列表。'
-          : '本机列表只在点击后读取；也可手填相对路径（保留中文目录与反斜线），最多 5 项，权重 -10–10（支持负权重）。') + '</p>'
+        +   '<p class="at-lora-note">本机列表只在点击后读取；也可手填相对路径（保留中文目录与反斜线），最多 5 项，权重 -10–10（支持负权重）。</p>'
         +   '<div class="at-lora-cols" aria-hidden="true"><span>相对路径（.safetensors）</span><span>触发词（可选）</span><span>权重</span><span>操作</span></div>'
         +   '<div class="at-lora-list" data-at="lora-list">' + loraRowsHtml(draft) + '</div>'
         + '</div>'
@@ -1085,7 +1096,6 @@
         return false;
       }
       if (!res || typeof res.prompt !== 'string' || !res.prompt.trim()) return false;
-      if (isHostMode() && (draft.loras.length > 0 || res.loras.length > 0)) return false;
       return true;
     }
 
@@ -1098,7 +1108,6 @@
     }
 
     function updateControls(root, draft) {
-      const isHost = isHostMode();
       const busyNow = readBusy();
       const pend = pendingNow();
       const reading = !!draft.reading;
@@ -1120,17 +1129,17 @@
       }
       const loadBtn = queryIn(root, '[data-at="load-loras"]');
       if (loadBtn) {
-        setDisabled(loadBtn, draft.loraListLoading || isHost);
+        setDisabled(loadBtn, draft.loraListLoading);
         loadBtn.textContent = draft.loraListLoading ? '读取中…' : '读取本机 LoRA 列表';
-        try { loadBtn.setAttribute('title', isHost ? '跟随邻舍模式不支持游戏直载 LoRA' : '点击后才读取本机可选 LoRA 列表'); } catch (e) { /* ignore */ }
+        try { loadBtn.setAttribute('title', '点击后才读取本机可选 LoRA 列表'); } catch (e) { /* ignore */ }
       }
       const pick = queryIn(root, '[data-at="lora-pick"]');
       if (pick) {
         const hasList = Array.isArray(draft.loraList) && draft.loraList.length > 0;
-        setDisabled(pick, isHost || draft.loraListLoading || !hasList || draft.loras.length >= MAX_LORAS);
+        setDisabled(pick, draft.loraListLoading || !hasList || draft.loras.length >= MAX_LORAS);
       }
       const addBtn = queryIn(root, '[data-at="lora-add"]');
-      setDisabled(addBtn, isHost || draft.loras.length >= MAX_LORAS);
+      setDisabled(addBtn, draft.loras.length >= MAX_LORAS);
     }
 
     function refreshLive(root, draft, opts) {
@@ -1324,7 +1333,9 @@
           hasText ? 'AI 替换外观草稿' : 'AI 填写外观草稿',
           (isFoe
             ? '将把「' + esc(draft.name) + '」的敌人设定（你手写的内容）发送给邻舍游戏模型（默认跟随主 API，可能联网）。'
-            : '将重新读取「' + esc(draft.name) + '」的人设，把提取出的外观片段发送给邻舍游戏模型（默认跟随主 API，可能联网）。不会发送手写草稿。')
+            : (draft.kind === 'cast'
+              ? '将把内置角色「' + esc(draft.name) + '」的默认外观词发送给邻舍游戏模型（默认跟随主 API，可能联网）。不会发送手写草稿。'
+              : '将重新读取「' + esc(draft.name) + '」的人设，把提取出的外观片段发送给邻舍游戏模型（默认跟随主 API，可能联网）。不会发送手写草稿。'))
             + (hasText ? '结果将替换当前草稿。' : '结果将填入草稿。') + '不会自动保存或生图。',
           hasText ? '确认替换' : '确认填词'
         );
@@ -1358,7 +1369,11 @@
       setStatus(draft, 'loading', '正在请求邻舍游戏模型生成外观草稿…');
       refreshVisible(draft.name, {});
       try {
-        const result = isFoe ? await W.Pen.fill(draft.name, draft.brief) : await W.Pen.fill(draft.name);
+        const result = isFoe
+        ? await W.Pen.fill(draft.name, draft.brief)
+        : (draft.kind === 'cast'
+          ? await W.Pen.fill(draft.name)
+          : await W.Pen.fill(draft.name, '', { allowBuiltin: false }));
         if (!isAlive() || drafts[draft.name] !== draft || aiToken !== token) {
           if (aiToken === token) clearAiToken(token);
           refreshVisible(draft.name, {});
@@ -1409,6 +1424,52 @@
       const draft = ctx.draft;
       if (draft.kind === 'foe') {
         toastSafe('自建敌人的提示词来自「敌人设定」，没有邻舍原词可重读');
+        return;
+      }
+      if (draft.kind === 'cast') {
+        if (readBusy()) {
+          toastSafe('当前操作进行中，请稍候');
+          return;
+        }
+        if (pendingNow()) {
+          toastSafe('当前有 AI 或保存操作进行中，请稍候');
+          return;
+        }
+        if (draft.reading) {
+          toastSafe('正在读取邻舍原词和绑定，请稍候');
+          return;
+        }
+        const now = currentChar();
+        const builtin = now && typeof api.initial === 'function' ? String(api.initial(now) || '').trim() : '';
+        if (!builtin) {
+          setStatus(draft, 'warn', '未找到该内置角色的默认外观词，可手动填写。');
+          refreshVisible(draft.name, {});
+          return;
+        }
+        if (rereadConfirming) return;
+        rereadConfirming = true;
+        let castConfirmed = false;
+        try {
+          castConfirmed = await confirmSafe(
+            '重读内置外观词',
+            '将把「' + esc(draft.name) + '」的外观词重置为内置默认，当前外观草稿会被覆盖。体型、seed、负面提示词、各档附加词与 LoRA 设置保留。是否继续？',
+            '确认重读'
+          );
+        } catch (e) {
+          castConfirmed = false;
+        }
+        rereadConfirming = false;
+        if (!isAlive() || drafts[draft.name] !== draft) return;
+        if (!castConfirmed) {
+          setStatus(draft, 'info', '已取消重读，草稿未改变。');
+          refreshVisible(draft.name, {});
+          return;
+        }
+        draft.prompt = builtin;
+        draft.promptRev += 1;
+        draft.promptSource = 'initial';
+        setStatus(draft, 'ok', '已重读内置默认外观词，可继续修改。');
+        refreshVisible(draft.name, { syncPrompt: true });
         return;
       }
       if (readBusy()) {
@@ -1766,12 +1827,6 @@
 
     function handleLoraAdd(ctx) {
       const draft = ctx.draft;
-      if (isHostMode()) {
-        setStatus(draft, 'warn', '跟随邻舍模式不支持直载 LoRA，不能新增；可移除现有项。');
-        toastSafe('跟随邻舍模式不支持游戏直载 LoRA');
-        refreshVisible(draft.name, {});
-        return;
-      }
       if (draft.loras.length >= MAX_LORAS) {
         setStatus(draft, 'warn', '最多 5 项 LoRA，请先移除一项。');
         toastSafe('LoRA 最多 5 项');
@@ -1805,12 +1860,6 @@
         try { node.value = ''; } catch (e) { /* ignore */ }
       };
       if (!value) return;
-      if (isHostMode()) {
-        setStatus(draft, 'warn', '跟随邻舍模式不支持从本机列表添加 LoRA。');
-        reset();
-        refreshVisible(draft.name, {});
-        return;
-      }
       if (draft.loras.length >= MAX_LORAS) {
         setStatus(draft, 'warn', '最多 5 项 LoRA，请先移除一项。');
         toastSafe('LoRA 最多 5 项');
@@ -1845,12 +1894,6 @@
     function handleLoraListLoad(ctx) {
       const draft = ctx.draft;
       if (draft.loraListLoading) return;
-      if (isHostMode()) {
-        setStatus(draft, 'warn', '跟随邻舍模式不支持读取本机 LoRA 列表。');
-        toastSafe('跟随邻舍模式不支持游戏直载 LoRA');
-        refreshVisible(draft.name, {});
-        return;
-      }
       const host = W.Host;
       if (!host || typeof host.loras !== 'function') {
         setStatus(draft, 'error', '本机 LoRA 列表接口不可用；仍可手动填写路径。');
@@ -2096,10 +2139,7 @@
       if (!draft) throw new Error('未找到该角色的外观草稿。');
       if (pendingNow()) throw new Error('当前有 AI 或保存操作进行中，请稍候。');
       if (hasTempInvalid(draft)) throw new Error('输入框中有待修正的 seed 或 LoRA 权重，请先修正。');
-      if (isHostMode() && draft.loras.length > 0) {
-        throw new Error('跟随邻舍模式不支持直载 LoRA；请改用本机工作流或移除 LoRA。');
-      }
-      const item = preferenceItemFromDraft(draft);
+      const item = ensureNormalFullBody(preferenceItemFromDraft(draft), mode);
       if (item.loras.length > MAX_LORAS) throw new Error('LoRA 最多 5 项。');
       const seenPaths = Object.create(null);
       for (let i = 0; i < item.loras.length; i += 1) {
@@ -2109,9 +2149,6 @@
         seenPaths[path] = true;
       }
       const res = composeWithInk(item, normalizeMode(mode));
-      if (isHostMode() && (draft.loras.length > 0 || res.loras.length > 0)) {
-        throw new Error('跟随邻舍模式不支持直载 LoRA；请改用本机工作流或移除 LoRA。');
-      }
       const prof = profile();
       if (!prof) throw new Error('存档不可用，无法记录绘图偏好。');
       const saved = putProfileBrush(prof, {

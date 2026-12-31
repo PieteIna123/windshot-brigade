@@ -22,7 +22,6 @@
   const MIN_LORA_WEIGHT = -10;
   const MAX_LORA_WEIGHT = 10;
   const MAX_TRIGGER_LENGTH = 300;
-  const HOST_LORA_FORBIDDEN = '跟随邻舍模式不能指定角色 LoRA，请切换到内置 Turbo 或标准模板';
   const LORA_LIST_FAIL = '获取本地 LoRA 列表失败，请确认邻舍已启动 ComfyUI 并检查绘画端口设置后重试';
   const LORA_LIST_FORMAT = '获取本地 LoRA 列表失败：宿主返回数据格式异常';
   const BINDINGS_FAIL = '读取角色 LoRA 绑定失败，请稍后重试';
@@ -1615,9 +1614,6 @@
 
     const paint = normalizePaint(isPlainObject(profile) ? profile.paint : null);
     const opts = parseImageOptions(options);
-    if (paint.mode === 'host' && opts && opts.loras.length > 0) {
-      throw new Error(HOST_LORA_FORBIDDEN);
-    }
     const ok = await save(profile, r);
     if (!ok) {
       if (conflictFlag) throw new Error('存档存在冲突，无法生成图片，请先处理冲突');
@@ -1636,7 +1632,7 @@
       if (/^[a-z][a-z0-9_-]{0,15}$/.test(k)) finalKind = k;
     }
 
-    if (paint.mode === 'host') {
+    if (paint.mode === 'host' && finalKind !== 'pixel' && !(opts && opts.loras.length > 0)) {
       let imageApi = null;
       try {
         imageApi = sdkRef.image;
@@ -1681,7 +1677,7 @@
     const requestBody = {
       sessionId: sid,
       kind: finalKind,
-      mode: paint.mode,
+      mode: paint.mode === 'host' ? 'turbo' : paint.mode,
       port: paint.port,
       prompt: finalPrompt,
       negativePrompt: finalNegative
@@ -1825,6 +1821,21 @@
     }
   }
 
+  // 向 GitHub 仓库检查新版本：经游戏扩展转发，iframe 不直接连外网。
+  async function checkUpdate() {
+    const res = await extPost('/update-check', {}, '检查更新失败：邻舍返回数据格式异常', '检查更新失败，请稍后重试');
+    return {
+      ok: res.ok === true,
+      current: typeof res.current === 'string' ? res.current : '',
+      latest: typeof res.latest === 'string' ? res.latest : '',
+      hasUpdate: res.hasUpdate === true,
+      repo: typeof res.repo === 'string' ? res.repo : '',
+      repoUrl: typeof res.repoUrl === 'string' ? res.repoUrl : '',
+      note: typeof res.note === 'string' ? res.note : '',
+      error: typeof res.error === 'string' ? res.error : ''
+    };
+  }
+
   // 净化本地宿主图片路径，非法或第三方地址返回空字符串。
   function url(value) {
     return cleanUrl(value);
@@ -1842,7 +1853,8 @@
     url: url,
     image: image,
     loras: loras,
-    bindings: bindings
+    bindings: bindings,
+    checkUpdate: checkUpdate
   };
 
 })();

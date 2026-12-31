@@ -427,7 +427,7 @@
         bossName = customBoss.name;
         entries.push({ base: bossName, look: customBoss.look, boss: true });
       } else {
-        bossName = opts.bossBase || '曦羽';
+        bossName = opts.bossBase || defaultBossName();
         entries.push({ base: bossName, look: pool[5].look, boss: true });
       }
       for (let i = 0; i < count - 1; i++) {
@@ -528,7 +528,7 @@
       isFirst: false,
       isEndless: !!opts.isEndless,
       cycle: opts.cycle || 0,
-      bossBase: opts.bossBase || '曦羽',
+      bossBase: opts.bossBase || defaultBossName(),
       deck: opts.deck
     });
   }
@@ -618,7 +618,7 @@
       stage: 6,
       cycle: 0,
       isEndless: false,
-      bossBase: '曦羽',
+      bossBase: defaultBossName(),
       deck: deck
     });
     layers.push([boss]);
@@ -951,11 +951,18 @@
     return score;
   }
 
+  function defaultBossName() {
+    const D = W.D;
+    const list = D && Array.isArray(D.cast) ? D.cast : [];
+    const c = list[11];
+    return c && typeof c.name === 'string' && c.name.trim() ? c.name.trim() : '曦羽';
+  }
+
   function endlessBossBase(base) {
     const gi = Math.max(0, Math.floor((base - 7) / 3));
     const ep = BOSS_EPITHETS[gi % BOSS_EPITHETS.length];
     const round = Math.floor(gi / BOSS_EPITHETS.length);
-    return '曦羽·' + ep + (round > 0 ? '·' + (round + 1) : '');
+    return defaultBossName() + '·' + ep + (round > 0 ? '·' + (round + 1) : '');
   }
 
   function validateTeamStats(r) {

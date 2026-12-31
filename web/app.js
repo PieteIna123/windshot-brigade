@@ -241,6 +241,7 @@
       unlocked: [],
       custom: [],
       edits: [],
+      castNames: {},
       wear: [],
       brush: [],
       paint: defaultPaint(),
@@ -498,6 +499,38 @@
     return out;
   }
 
+  function normalizeCastNames(value) {
+    const out = {};
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+    for (let i = 0; i < 12; i++) {
+      const raw = value[String(i)];
+      if (typeof raw !== 'string') continue;
+      const name = raw.trim().slice(0, 12);
+      if (name) out[String(i)] = name;
+    }
+    return out;
+  }
+
+  // 把存档里的内置角色改名映射应用到 D.cast（不改变外观编号与内置角色数量）。
+  function applyCastNames(profile) {
+    const D = W.D || {};
+    const list = D && Array.isArray(D.cast) ? D.cast : [];
+    const names = profile && profile.castNames && typeof profile.castNames === 'object' ? profile.castNames : {};
+    const seen = Object.create(null);
+    for (let i = 0; i < list.length && i < 12; i++) {
+      const item = list[i];
+      if (!item || typeof item.name !== 'string') continue;
+      const custom = typeof names[String(i)] === 'string' ? names[String(i)].trim() : '';
+      const key = custom.toLowerCase();
+      if (custom && !seen[key]) {
+        item.name = custom;
+        seen[key] = true;
+      } else {
+        seen[String(item.name).toLowerCase()] = true;
+      }
+    }
+  }
+
   function normalizeProfile(raw) {
     const base = defaultProfile();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
@@ -511,6 +544,7 @@
       unlocked: normalizeNameList(src.unlocked),
       custom: normalizeCustomList(src.custom),
       edits: normalizeEditList(src.edits),
+      castNames: normalizeCastNames(src.castNames),
       wear: safeArrayClone(src.wear) || [],
       brush: [],
       paint: normalizePaint(src.paint),
@@ -1876,6 +1910,7 @@
       cleanupCurrentScreen();
       const loaded = await loadHostState();
       a.profile = normalizeProfile(loaded.profile);
+      applyCastNames(a.profile);
       a.r = normalizeRun(loaded.r);
       lastNonZeroVolume = a.profile.volume > 0.001 ? a.profile.volume : PROFILE_VOLUME;
       applyAudioVolume();

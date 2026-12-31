@@ -516,8 +516,10 @@
         '</div>' +
       '</div>' +
       '<div class="hm-meta">' +
-        '<span class="hm-meta-in"><span class="hm-meta-beta">1.0.14内测</span><span class="hm-meta-sep" aria-hidden="true"></span><span class="hm-meta-best">最好成绩 <b>' + esc(formatScore(best)) + '</b></span></span>' +
-      '</div>';
+        '<span class="hm-meta-in"><span class="hm-meta-beta">1.0.15内测</span><span class="hm-meta-sep" aria-hidden="true"></span><span class="hm-meta-best">最好成绩 <b>' + esc(formatScore(best)) + '</b></span></span>' +
+        '<button type="button" class="hm-update-btn" data-hm="check-update" aria-label="检查更新">检查更新</button>' +
+      '</div>' +
+      '<div class="hm-update-bar" data-role="update-bar" role="status" aria-live="polite" hidden></div>';
 
     let alive = true;
     let raf = 0;
@@ -552,6 +554,57 @@
       if (!raf) raf = requestAnimationFrame(applyParallax);
     }
 
+    let updateBusy = false;
+
+    function setUpdateBar(kind, text) {
+      const bar = root.querySelector('[data-role="update-bar"]');
+      if (!bar) return;
+      bar.className = 'hm-update-bar' + (kind ? ' is-' + kind : '');
+      bar.textContent = text || '';
+      bar.hidden = !text;
+    }
+
+    function describeUpdateError(err) {
+      const raw = err && err.message ? String(err.message) : String(err || '');
+      const text = raw.trim();
+      return text ? text.slice(0, 120) : '请检查网络或邻舍代理设置后重试';
+    }
+
+    async function runUpdateCheck(manual) {
+      if (updateBusy) return;
+      const host = W.Host;
+      if (!host || typeof host.checkUpdate !== 'function') {
+        if (manual) setUpdateBar('warn', '当前环境不支持检查更新；请把邻舍更新到 5.1.0 或更高版本。');
+        return;
+      }
+      updateBusy = true;
+      const btn = root.querySelector('[data-hm="check-update"]');
+      if (btn) { btn.disabled = true; btn.textContent = '检查中…'; }
+      if (manual) setUpdateBar('', '正在向 GitHub 检查新版本…');
+      try {
+        const result = await host.checkUpdate();
+        if (!alive) return;
+        const latest = result && result.latest ? String(result.latest) : '';
+        const current = result && result.current ? String(result.current) : '';
+        if (result && result.ok === true && result.hasUpdate === true) {
+          setUpdateBar('new', '发现新版本 ' + latest + '（当前 ' + current + '）：到邻舍「我的游戏 → 风铳旅团 → 更多 → 从仓库更新」更新；若没有这一项，说明本机是早期 zip 安装，在邻舍导入 GitHub 仓库 PieteIna123/windshot-brigade 重新安装即可。更新只替换游戏文件，存档、角色档案与随档图片都会保留。');
+        } else if (result && result.ok === true) {
+          setUpdateBar('', '当前已是最新版本 ' + (latest || current || '') + '。');
+        } else if (manual) {
+          setUpdateBar('warn', '检查更新失败：' + (result && result.error ? String(result.error) : '请稍后重试') + '。');
+        }
+      } catch (err) {
+        if (!alive) return;
+        if (manual) setUpdateBar('warn', '检查更新失败：' + describeUpdateError(err) + '。');
+      } finally {
+        updateBusy = false;
+        if (alive) {
+          const again = root.querySelector('[data-hm="check-update"]');
+          if (again) { again.disabled = false; again.textContent = '检查更新'; }
+        }
+      }
+    }
+
     function handleClick(e) {
       const t = e.target;
       const btn = t && typeof t.closest === 'function' ? t.closest('[data-hm]') : null;
@@ -573,6 +626,9 @@
       } else if (action === 'help') {
         sfx(a, 'tap');
         if (a && typeof a.help === 'function') a.help('battle');
+      } else if (action === 'check-update') {
+        sfx(a, 'tap');
+        runUpdateCheck(true);
       }
     }
 
@@ -590,6 +646,7 @@
     on(root, 'error', handleError, true);
     on(root, 'pointermove', handleMove);
     on(root, 'pointerleave', handleLeave);
+    runUpdateCheck(false);
 
     return function cleanup() {
       if (!alive) return;
