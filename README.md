@@ -7,7 +7,7 @@
 **浮空群岛 · 炮术远征 —— 单机原创的回合制弹道肉鸽**
 
 [![邻舍社区](https://img.shields.io/badge/%E9%82%BB%E8%88%8D%E7%A4%BE%E5%8C%BA-linshe--game-153c59)](https://github.com/topics/linshe-game)
-[![Version](https://img.shields.io/badge/version-1.0.15-ffbf39)](https://github.com/PieteIna123/windshot-brigade)
+[![Version](https://img.shields.io/badge/version-1.0.16-ffbf39)](https://github.com/PieteIna123/windshot-brigade)
 [![Engine](https://img.shields.io/badge/%E9%82%BB%E8%88%8D-5.1.0%2B-037e85)](https://github.com/topics/linshe-game)
 [![NSFW](https://img.shields.io/badge/NSFW-18%2B-cc4438)](#-nsfw-声明)
 
@@ -93,11 +93,14 @@
 
 ## 📝 更新记录
 
+### 1.0.16
+- 修复「跟随邻舍」模式下，邻舍导入的角色与带 LoRA / 像素小人的生成没有走邻舍工作流、角色 LoRA 不生效的问题：请求保持 `mode: host`，由游戏扩展转发给邻舍自己的绘图管线（使用邻舍的工作流、全局 LoRA、画师串与负词），用户与角色 LoRA 一并载入，像素小人仍强制先挂像素 LoRA，成片归档到邻舍相册。
+
 ### 1.0.15
 - 内置 12 名角色（我方 6 + 敌方 6）的 AI 填词与重读修复：改用游戏自带外观词作为来源，不再报「未找到该角色」；内置角色可在画册改名（同步迁移立绘、绘图偏好与当前队伍显示名）。
 - 画册新增「一键补齐缺失立绘」：扫描全部角色与六个档位（含像素小人），只补缺失的图，可随时停止。
 - 完好血量（normal）固定出图提示词确保含 `full body`（AI 填词与生成拼装双保险），其他档位不变。
-- 跟随邻舍模式放开 LoRA：可读取本机列表、手填路径/权重/触发词；带 LoRA 或像素小人时改走本游戏扩展绘图并保留成片归档。像素 LoRA 在所有模式下由服务器强制注入，与用户 LoRA 重名时自动跳过重复项。
+- 跟随邻舍模式放开 LoRA：可读取本机列表、手填路径/权重/触发词；像素 LoRA 在所有模式下由服务器强制注入，与用户 LoRA 重名时自动跳过重复项（1.0.16 修复了带 LoRA / 像素小人时未走邻舍工作流的问题）。
 - 主页面新增「检查更新」按钮与版本提示，对应 GitHub 仓库；更新入口见上文「更新游戏」，更新保留玩家存档与角色档案。
 
 ### 1.0.14

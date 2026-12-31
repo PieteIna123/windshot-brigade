@@ -1677,7 +1677,7 @@
     const requestBody = {
       sessionId: sid,
       kind: finalKind,
-      mode: paint.mode === 'host' ? 'turbo' : paint.mode,
+      mode: paint.mode,
       port: paint.port,
       prompt: finalPrompt,
       negativePrompt: finalNegative
@@ -1706,13 +1706,14 @@
       if (safe) throw new Error(safe);
       throw new Error('绘图失败，请检查绘画模式与端口设置后重试');
     }
-    const clean = paintResultUrl(res.url, sid);
+    const hostWorkflow = paint.mode === 'host';
+    const clean = hostWorkflow ? cleanUrl(res.url) : paintResultUrl(res.url, sid);
     if (!clean) {
       throw new Error('绘图返回的图片地址无效，请更新或重启邻舍以加载本游戏扩展后重试');
     }
     if (!opts) return clean;
     const loaded = validateLoadedLoras(res.loaded, opts.loras);
-    const seed = validatePaintSeed(res.seed, opts.seed);
+    const seed = hostWorkflow ? 0 : validatePaintSeed(res.seed, opts.seed);
     if (opts.receipt) return { url: clean, seed: seed, loaded: loaded };
     return clean;
   }

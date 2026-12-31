@@ -961,7 +961,7 @@
     }
 
     function hostNoteHtml() {
-      return '<p class="at-host-note" data-at="host-note" role="note">当前为「跟随邻舍」工作流：普通立绘走邻舍工作流；带 LoRA 或生成像素小人时由本游戏扩展直载并注入 LoRA（像素 LoRA 始终自动注入），成片归档到邻舍相册。</p>';
+      return '<p class="at-host-note" data-at="host-note" role="note">当前为「跟随邻舍」工作流：所有生成（含角色 LoRA 与像素小人）都走邻舍的工作流设置，角色 LoRA 与全局 LoRA 一并载入，像素小人自动注入像素 LoRA，成片归档到邻舍相册。</p>';
     }
 
     function loraFoldHtml(draft) {

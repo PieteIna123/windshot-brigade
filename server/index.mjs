@@ -2,9 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const GAME_ID = 'windshot-brigade';
-const GAME_VERSION = '1.0.15';
+const GAME_VERSION = '1.0.16';
 const UPDATE_REPO = 'PieteIna123/windshot-brigade';
 const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/game.json';
 const UPDATE_TIMEOUT_MS = 8000;
@@ -123,6 +124,10 @@ function messageFor(code, detail) {
       return '角色绑定存在多个同名条目，已拒绝读取';
     case 'read_failed':
       return '读取角色绑定数据失败，请稍后重试';
+    case 'host_unavailable':
+      return '当前邻舍版本不支持跟随工作流绘图，请更新邻舍或改用内置 Anima Turbo';
+    case 'host_workflow_failed':
+      return '邻舍工作流生成失败，请确认邻舍 ComfyUI 与工作流设置后重试';
     default:
       return '图片生成失败，请稍后重试';
   }
@@ -205,7 +210,7 @@ function validatePayload(raw) {
     && kind !== 'd75' && kind !== 'd25' && kind !== 'ko') {
     return { ok: false, code: 'bad_kind' };
   }
-  if (mode !== 'base' && mode !== 'turbo') return { ok: false, code: 'bad_mode' };
+  if (mode !== 'base' && mode !== 'turbo' && mode !== 'host') return { ok: false, code: 'bad_mode' };
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     return { ok: false, code: 'bad_port' };
   }
@@ -1056,6 +1061,75 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
   let busy = false;
   let unloaded = false;
   const activeJobs = new Set();
+  let hostImageSkill = null;
+
+  // 跟随邻舍模式：交给邻舍自己的绘图管线（用户配置的工作流、全局 LoRA、画师串与负词等）。
+  async function importHostImageSkill() {
+    if (hostImageSkill) return hostImageSkill;
+    const modulePath = path.resolve(gameDataDir, '..', '..', '..', 'src', 'services', 'imageSkill.js');
+    let mod;
+    try {
+      mod = await import(pathToFileURL(modulePath).href);
+    } catch {
+      throw makeError('host_unavailable');
+    }
+    if (!mod || typeof mod.generateImageRaw !== 'function') throw makeError('host_unavailable');
+    hostImageSkill = mod;
+    return mod;
+  }
+
+  // 像素小人固定先挂像素 LoRA（强度 1.0），与用户勾选的同名 LoRA 去重（沿用像素 LoRA 的 1.0）。
+  function hostWorkflowLoras(input) {
+    const out = [];
+    const seen = new Set();
+    if (input.kind === 'pixel') {
+      seen.add(MODELS.lora.toLowerCase());
+      out.push({ path: MODELS.lora, weight: 1, triggerWord: '' });
+    }
+    for (const item of input.loras) {
+      const key = item.path.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ path: item.path, weight: item.weight, triggerWord: '' });
+    }
+    return out;
+  }
+
+  async function runHostWorkflow(input, job) {
+    const skill = await importHostImageSkill();
+    let result;
+    try {
+      result = await skill.generateImageRaw(input.prompt, {
+        outputScope: 'game',
+        gameId: GAME_ID,
+        sessionId: input.sessionId,
+        imageProvider: 'comfyui',
+        width: input.kind === 'ko' ? 1152 : 768,
+        height: input.kind === 'pixel' || input.kind === 'ko' ? 768 : 1152,
+        negativePrompt: input.negativePrompt,
+        normalizeCountTags: true,
+        alreadyPrepared: true,
+        disableRAG: true,
+        scene: 'game',
+        workflowScene: 'events',
+        promptScene: 'events',
+        loras: hostWorkflowLoras(input),
+        signal: job.signal,
+      });
+    } catch {
+      if (job.signal.aborted) throw makeError(job.reason || 'aborted');
+      throw makeError('host_workflow_failed');
+    }
+    if (!result || result.success !== true || typeof result.url !== 'string'
+      || !/^\/images\/game\/[A-Za-z0-9_-]+\.png$/.test(result.url)) {
+      throw makeError('host_workflow_failed');
+    }
+    return {
+      url: result.url,
+      seed: 0,
+      loaded: input.loras.map((item) => ({ path: item.path, weight: item.weight })),
+    };
+  }
 
   async function handlePaint(req, res) {
     let job = null;
@@ -1140,6 +1214,18 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
         throw makeError('session_invalid');
       }
       throwIfAborted(job);
+
+      if (input.mode === 'host') {
+        const hostResult = await runHostWorkflow(input, job);
+        throwIfAborted(job);
+        finish({
+          ok: true,
+          url: hostResult.url,
+          seed: hostResult.seed,
+          loaded: hostResult.loaded,
+        });
+        return;
+      }
 
       const refs = await precheckModels(job, input);
       throwIfAborted(job);
