@@ -961,7 +961,7 @@
     }
 
     function hostNoteHtml() {
-      return '<p class="at-host-note" data-at="host-note" role="note">当前为「跟随邻舍」工作流：所有生成（含角色 LoRA 与像素小人）都走邻舍的工作流设置，角色 LoRA 与全局 LoRA 一并载入，像素小人自动注入像素 LoRA，成片归档到邻舍相册。</p>';
+      return '<p class="at-host-note" data-at="host-note" role="note">当前为「跟随邻舍」工作流：所有生成（含角色 LoRA 与像素小人）都走邻舍的工作流设置，角色 LoRA 与全局 LoRA 一并载入，像素小人自动注入像素 LoRA，成片归档到邻舍相册。像素档不叠加邻舍全局 LoRA（避免风格 LoRA 压掉像素风）；其余档位照常载入全局 LoRA。</p>';
     }
 
     function loraFoldHtml(draft) {

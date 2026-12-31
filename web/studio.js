@@ -663,7 +663,7 @@
     function paintModeNote(mode, genMode) {
       const pixel = genMode === 'pixel';
       if (mode === 'host') {
-        return '使用邻舍的 ComfyUI 与邻舍的工作流设置：所有档位（含带 LoRA 与像素小人）都走邻舍工作流，像素小人自动注入像素 LoRA，成片归档到邻舍相册。';
+        return '使用邻舍的 ComfyUI 与邻舍的工作流设置：所有档位（含带 LoRA 与像素小人）都走邻舍工作流，像素小人自动注入像素 LoRA（该档不叠加邻舍全局 LoRA，避免风格 LoRA 压掉像素风），成片归档到邻舍相册。';
       }
       const tmpl = mode === 'base' ? 'Anima Base' : 'Anima Turbo';
       return pixel ? '本机 ComfyUI 生图，内置 ' + tmpl + ' 独立模板；像素按画室设置套用模板与 LoRA，成片随游戏存档。' : '本机 ComfyUI 生图，内置 ' + tmpl + ' 独立模板，不读邻舍工作流；成片随游戏存档。';

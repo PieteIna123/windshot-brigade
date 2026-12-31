@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const GAME_ID = 'windshot-brigade';
-const GAME_VERSION = '1.0.16';
+const GAME_VERSION = '1.0.17';
 const UPDATE_REPO = 'PieteIna123/windshot-brigade';
 const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/game.json';
 const UPDATE_TIMEOUT_MS = 8000;
@@ -1095,27 +1095,124 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
     return out;
   }
 
+  // 把本次 seed 写进邻舍 GUI 工作流的 KSampler，并关掉 randomize 控制（重试也不会被重掷）。
+  function applyHostWorkflowSeed(wf, seed) {
+    if (!wf || !Array.isArray(wf.nodes)) return wf;
+    for (const node of wf.nodes) {
+      if (!node || !Array.isArray(node.widgets_values)) continue;
+      if (node.type === 'KSampler') {
+        node.widgets_values[0] = seed;
+        if (node.widgets_values.length > 1 && node.widgets_values[1] === 'randomize') {
+          node.widgets_values[1] = 'fixed';
+        }
+      } else if (node.type === 'KSamplerAdvanced') {
+        node.widgets_values[1] = seed;
+      }
+    }
+    return wf;
+  }
+
+  // 邻舍成片 PNG 的 tEXt 区块（ComfyUI 把 API prompt 写进 prompt 文本块）。
+  function parsePngTextChunks(buffer) {
+    const out = Object.create(null);
+    if (!Buffer.isBuffer(buffer) || buffer.length < 33) return out;
+    if (!buffer.subarray(0, 8).equals(PNG_SIG)) return out;
+    let offset = 8;
+    while (offset + 12 <= buffer.length) {
+      const length = buffer.readUInt32BE(offset);
+      const type = buffer.toString('ascii', offset + 4, offset + 8);
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + length;
+      if (dataEnd + 4 > buffer.length) break;
+      if (type === 'tEXt') {
+        const chunk = buffer.subarray(dataStart, dataEnd);
+        const sep = chunk.indexOf(0);
+        if (sep > 0 && chunk.toString('latin1', 0, sep) === 'prompt') {
+          out.prompt = chunk.toString('utf8', sep + 1);
+        }
+      }
+      if (type === 'IEND') break;
+      offset = dataEnd + 4;
+    }
+    return out;
+  }
+
+  const HOST_LORA_TAG_RE = /<lora:([^:<>\r\n]+):(-?\d+(?:\.\d+)?)(?::\d+(?:\.\d+)?)?>/g;
+
+  // 从 ComfyUI API prompt 读取真正生效的 sampler seed 与 LoRA（含邻舍全局 LoRA）。
+  function hostReceiptFromPrompt(graph) {
+    const receipt = { seed: 0, loaded: [] };
+    if (!graph || typeof graph !== 'object') return receipt;
+    for (const node of Object.values(graph)) {
+      if (!node || typeof node !== 'object' || !node.inputs || typeof node.inputs !== 'object') continue;
+      const inputs = node.inputs;
+      if (node.class_type === 'KSampler' || node.class_type === 'KSamplerAdvanced') {
+        const raw = node.class_type === 'KSampler' ? inputs.seed : inputs.noise_seed;
+        const seed = Number(raw);
+        if (Number.isSafeInteger(seed) && seed > 0 && receipt.seed === 0) receipt.seed = seed;
+      } else if (node.class_type === 'LoraLoaderModelOnly' || node.class_type === 'LoraLoader') {
+        const name = typeof inputs.lora_name === 'string' ? inputs.lora_name.trim() : '';
+        if (name) {
+          const weight = Number(inputs.strength_model);
+          receipt.loaded.push({ path: name, weight: Number.isFinite(weight) ? weight : 0 });
+        }
+      } else if (node.class_type === 'AnimaLoRARemapTagLoader') {
+        const text = typeof inputs.text === 'string' ? inputs.text : '';
+        HOST_LORA_TAG_RE.lastIndex = 0;
+        let m;
+        while ((m = HOST_LORA_TAG_RE.exec(text))) {
+          const weight = Number(m[2]);
+          const name = m[1].trim();
+          if (name) receipt.loaded.push({ path: name, weight: Number.isFinite(weight) ? weight : 1 });
+        }
+      }
+    }
+    return receipt;
+  }
+
+  async function readHostWorkflowReceipt(url) {
+    try {
+      const file = typeof url === 'string' ? path.basename(url) : '';
+      if (!/^[A-Za-z0-9_-]+\.png$/.test(file)) return null;
+      const full = path.join(path.resolve(gameDataDir, '..', '..', 'images', 'game'), file);
+      const stat = await fsp.stat(full);
+      if (!stat.isFile() || stat.size > MAX_PNG_BYTES) return null;
+      const chunks = parsePngTextChunks(await fsp.readFile(full));
+      if (!chunks.prompt) return null;
+      const receipt = hostReceiptFromPrompt(JSON.parse(chunks.prompt));
+      if (!receipt.loaded.length && receipt.seed === 0) return null;
+      return receipt;
+    } catch {
+      return null;
+    }
+  }
+
   async function runHostWorkflow(input, job) {
     const skill = await importHostImageSkill();
+    const requestedSeed = Number.isInteger(input.seed) && input.seed > 0 ? input.seed : randomSeed();
+    const options = {
+      outputScope: 'game',
+      gameId: GAME_ID,
+      sessionId: input.sessionId,
+      imageProvider: 'comfyui',
+      width: input.kind === 'ko' ? 1152 : 768,
+      height: input.kind === 'pixel' || input.kind === 'ko' ? 768 : 1152,
+      negativePrompt: input.negativePrompt,
+      normalizeCountTags: true,
+      alreadyPrepared: true,
+      disableRAG: true,
+      scene: 'game',
+      workflowScene: 'events',
+      promptScene: 'events',
+      loras: hostWorkflowLoras(input),
+      signal: job.signal,
+      transformWorkflow: (wf) => applyHostWorkflowSeed(wf, requestedSeed),
+    };
+    // 像素档必须保持像素风：不叠加邻舍全局 LoRA（风格 LoRA 会压过像素 LoRA）。
+    if (input.kind === 'pixel') options.globalLoraSnapshot = [];
     let result;
     try {
-      result = await skill.generateImageRaw(input.prompt, {
-        outputScope: 'game',
-        gameId: GAME_ID,
-        sessionId: input.sessionId,
-        imageProvider: 'comfyui',
-        width: input.kind === 'ko' ? 1152 : 768,
-        height: input.kind === 'pixel' || input.kind === 'ko' ? 768 : 1152,
-        negativePrompt: input.negativePrompt,
-        normalizeCountTags: true,
-        alreadyPrepared: true,
-        disableRAG: true,
-        scene: 'game',
-        workflowScene: 'events',
-        promptScene: 'events',
-        loras: hostWorkflowLoras(input),
-        signal: job.signal,
-      });
+      result = await skill.generateImageRaw(input.prompt, options);
     } catch {
       if (job.signal.aborted) throw makeError(job.reason || 'aborted');
       throw makeError('host_workflow_failed');
@@ -1124,10 +1221,12 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
       || !/^\/images\/game\/[A-Za-z0-9_-]+\.png$/.test(result.url)) {
       throw makeError('host_workflow_failed');
     }
+    const captured = await readHostWorkflowReceipt(result.url);
+    const requestedLoras = hostWorkflowLoras(input).map((item) => ({ path: item.path, weight: item.weight }));
     return {
       url: result.url,
-      seed: 0,
-      loaded: input.loras.map((item) => ({ path: item.path, weight: item.weight })),
+      seed: captured && captured.seed > 0 ? captured.seed : requestedSeed,
+      loaded: captured && captured.loaded.length > 0 ? captured.loaded : requestedLoras,
     };
   }
 

@@ -1608,6 +1608,27 @@
     return out;
   }
 
+  // 邻舍工作流的回执来自成片 PNG 元数据：可能含全局/风格 LoRA，不再要求与请求逐项相等。
+  function hostWorkflowLoaded(loaded) {
+    if (!Array.isArray(loaded)) return [];
+    const out = [];
+    for (let i = 0; i < loaded.length && out.length < 50; i += 1) {
+      const item = loaded[i];
+      if (!isPlainObject(item)) continue;
+      const p = typeof item.path === 'string' ? item.path.trim() : '';
+      if (!p || p.length > 240 || /[\u0000-\u001f\u007f]/.test(p)) continue;
+      const w = Number(item.weight);
+      out.push({ path: p, weight: Number.isFinite(w) ? w : 0 });
+    }
+    return out;
+  }
+
+  function hostWorkflowSeed(value) {
+    const v = Number(value);
+    if (Number.isInteger(v) && v > 0 && v <= 2147483647) return v;
+    return 0;
+  }
+
   // 用户明确操作后生成插画：先保存进度，再按绘画设置调用宿主 ComfyUI 或本游戏绘图扩展。
   async function image(profile, r, prompt, negativePrompt, kind = 'normal', options) {
     if (!opened || !onlineFlag || !sdkRef) throw new Error('未连接邻舍宿主，无法生成图片');
@@ -1630,38 +1651,6 @@
     if (typeof kind === 'string') {
       const k = kind.trim().toLowerCase();
       if (/^[a-z][a-z0-9_-]{0,15}$/.test(k)) finalKind = k;
-    }
-
-    if (paint.mode === 'host' && finalKind !== 'pixel' && !(opts && opts.loras.length > 0)) {
-      let imageApi = null;
-      try {
-        imageApi = sdkRef.image;
-      } catch (e) {
-        imageApi = null;
-      }
-      if (!imageApi || typeof imageApi.generate !== 'function') {
-        throw new Error('当前宿主不支持宿主绘图模式，请更新或重启邻舍，或在设置中改用其他绘画模式');
-      }
-      let res;
-      try {
-        res = await imageApi.generate({
-          sessionId: sid,
-          prompt: finalPrompt,
-          negativePrompt: finalNegative,
-          width: finalKind === 'ko' ? 1152 : 768,
-          height: finalKind === 'pixel' || finalKind === 'ko' ? 768 : 1152,
-          requireComfyUI: true
-        });
-      } catch (e) {
-        throw new Error(HOST_PAINT_FAIL);
-      }
-      if (!res || typeof res !== 'object' || res.ok === false) {
-        throw new Error(HOST_PAINT_FAIL);
-      }
-      const clean = cleanUrl(res.url);
-      if (!clean) throw new Error(HOST_PAINT_URL_ERROR);
-      if (opts && opts.receipt) return { url: clean, seed: 0, loaded: [] };
-      return clean;
     }
 
     let ext = null;
@@ -1712,8 +1701,8 @@
       throw new Error('绘图返回的图片地址无效，请更新或重启邻舍以加载本游戏扩展后重试');
     }
     if (!opts) return clean;
-    const loaded = validateLoadedLoras(res.loaded, opts.loras);
-    const seed = hostWorkflow ? 0 : validatePaintSeed(res.seed, opts.seed);
+    const loaded = hostWorkflow ? hostWorkflowLoaded(res.loaded) : validateLoadedLoras(res.loaded, opts.loras);
+    const seed = hostWorkflow ? hostWorkflowSeed(res.seed) : validatePaintSeed(res.seed, opts.seed);
     if (opts.receipt) return { url: clean, seed: seed, loaded: loaded };
     return clean;
   }

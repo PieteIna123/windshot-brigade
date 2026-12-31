@@ -516,7 +516,7 @@
         '</div>' +
       '</div>' +
       '<div class="hm-meta">' +
-        '<span class="hm-meta-in"><span class="hm-meta-beta">1.0.16内测</span><span class="hm-meta-sep" aria-hidden="true"></span><span class="hm-meta-best">最好成绩 <b>' + esc(formatScore(best)) + '</b></span></span>' +
+        '<span class="hm-meta-in"><span class="hm-meta-beta">1.0.17内测</span><span class="hm-meta-sep" aria-hidden="true"></span><span class="hm-meta-best">最好成绩 <b>' + esc(formatScore(best)) + '</b></span></span>' +
         '<button type="button" class="hm-update-btn" data-hm="check-update" aria-label="检查更新">检查更新</button>' +
       '</div>' +
       '<div class="hm-update-bar" data-role="update-bar" role="status" aria-live="polite" hidden></div>';
