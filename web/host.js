@@ -14,8 +14,6 @@
   const WEAR_MODES = ['normal', 'd75', 'damage', 'd25', 'ko'];
   const MAX_BRUSH_SEED = 2147483647;
   const EXT_CALL_ERROR = '调用绘图扩展失败，请更新或重启邻舍以加载本游戏扩展';
-  const HOST_PAINT_FAIL = '宿主绘图失败，请确认邻舍已启动 ComfyUI 并检查绘画模式与端口设置，或更新重启邻舍后重试';
-  const HOST_PAINT_URL_ERROR = '宿主未返回有效的本地图片地址，请确认邻舍已启动 ComfyUI 并检查绘画设置后重试';
   const MAX_LORAS = 5;
   const MAX_LORA_PATH = 240;
   const LORA_SUFFIX = '.safetensors';
@@ -574,6 +572,19 @@
     return fallbackCleanBrush(input);
   }
 
+  // 与 app.js / studio.js 共用码点计数规则，保留 0–11 的内置角色改名映射。
+  function normalizeCastNames(raw) {
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    for (let i = 0; i < 12; i += 1) {
+      const value = raw[String(i)];
+      if (typeof value !== 'string') continue;
+      const name = Array.from(value.trim()).slice(0, 12).join('').trim();
+      if (name) out[String(i)] = name;
+    }
+    return out;
+  }
+
   function defaultProfile() {
     return {
       volume: 0.38,
@@ -583,6 +594,7 @@
       unlocked: [],
       custom: [],
       edits: [],
+      castNames: {},
       wear: [],
       brush: [],
       paint: normalizePaint(null),
@@ -680,6 +692,7 @@
     out.unlocked = unlocked;
     out.custom = custom;
     out.edits = edits;
+    out.castNames = normalizeCastNames(src.castNames);
     out.wear = safeArrayClone(src.wear) || [];
     out.brush = [];
     out.paint = normalizePaint(src.paint);
@@ -1623,10 +1636,55 @@
     return out;
   }
 
-  function hostWorkflowSeed(value) {
-    const v = Number(value);
-    if (Number.isInteger(v) && v > 0 && v <= 2147483647) return v;
-    return 0;
+  // 区分成片元数据记录与本次请求：读不到就返回「未核实」，不再用请求值冒充实际加载。
+  function hostWorkflowReceipt(res, opts) {
+    const src = isPlainObject(res) ? res : {};
+    const seedStatus = src.seedStatus === 'verified' || src.seedStatus === 'requested' || src.seedStatus === 'unverified'
+      ? src.seedStatus : 'unverified';
+    const loadedStatus = src.loadedStatus === 'verified' || src.loadedStatus === 'empty' ? src.loadedStatus : 'unverified';
+    let seed = 0;
+    let seedText = '';
+    if (seedStatus === 'verified') {
+      const v = Number(src.seed);
+      if (Number.isInteger(v) && v > 0 && v <= MAX_BRUSH_SEED) seed = v;
+      if (typeof src.seedText === 'string' && /^\d{1,24}$/.test(src.seedText)) seedText = src.seedText;
+      else if (seed > 0) seedText = String(seed);
+    } else if (seedStatus === 'requested') {
+      if (typeof src.seedText === 'string' && /^\d{1,24}$/.test(src.seedText)) seedText = src.seedText;
+    }
+    return {
+      seed: seed,
+      seedText: seedText,
+      seedStatus: seedStatus,
+      loaded: loadedStatus === 'verified' ? hostWorkflowLoaded(src.loaded) : [],
+      loadedStatus: loadedStatus,
+      requested: {
+        seed: opts && Number.isInteger(opts.seed) && opts.seed > 0 ? opts.seed : 0,
+        loras: (opts && Array.isArray(opts.loras) ? opts.loras : []).map(function (item) {
+          return { path: item.path, weight: item.weight };
+        })
+      }
+    };
+  }
+
+  // 内置模板的回执按实际建图节点核对：像素档固定像素 LoRA 1.0，同名手选项不重复计入。
+  function validateBuiltinLoaded(res, opts, kind) {
+    const requested = opts && Array.isArray(opts.loras) ? opts.loras : [];
+    const expected = [];
+    if (kind === 'pixel') {
+      const pixelPath = res && typeof res.pixelLora === 'string' ? res.pixelLora.trim() : '';
+      if (!pixelPath) throw new Error('绘图返回的像素 LoRA 记录异常，请重试');
+      expected.push({ path: pixelPath, weight: 1 });
+      for (let i = 0; i < requested.length; i += 1) {
+        if (loraPathKey(requested[i].path) === loraPathKey(pixelPath)) continue;
+        expected.push({ path: requested[i].path, weight: requested[i].weight });
+      }
+    } else {
+      for (let i = 0; i < requested.length; i += 1) {
+        expected.push({ path: requested[i].path, weight: requested[i].weight });
+      }
+    }
+    return validateLoadedLoras(res ? res.loaded : null, expected);
   }
 
   // 用户明确操作后生成插画：先保存进度，再按绘画设置调用宿主 ComfyUI 或本游戏绘图扩展。
@@ -1701,9 +1759,27 @@
       throw new Error('绘图返回的图片地址无效，请更新或重启邻舍以加载本游戏扩展后重试');
     }
     if (!opts) return clean;
-    const loaded = hostWorkflow ? hostWorkflowLoaded(res.loaded) : validateLoadedLoras(res.loaded, opts.loras);
-    const seed = hostWorkflow ? hostWorkflowSeed(res.seed) : validatePaintSeed(res.seed, opts.seed);
-    if (opts.receipt) return { url: clean, seed: seed, loaded: loaded };
+    if (hostWorkflow) {
+      const receipt = hostWorkflowReceipt(res, opts);
+      receipt.url = clean;
+      return opts.receipt ? receipt : clean;
+    }
+    const loaded = validateBuiltinLoaded(res, opts, finalKind);
+    const seed = validatePaintSeed(res.seed, opts.seed);
+    if (opts.receipt) {
+      return {
+        url: clean,
+        seed: seed,
+        seedText: String(seed),
+        seedStatus: 'verified',
+        loaded: loaded,
+        loadedStatus: loaded.length ? 'verified' : 'empty',
+        requested: {
+          seed: Number.isInteger(opts.seed) ? opts.seed : 0,
+          loras: opts.loras.map(function (item) { return { path: item.path, weight: item.weight }; })
+        }
+      };
+    }
     return clean;
   }
 

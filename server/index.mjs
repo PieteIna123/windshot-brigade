@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const GAME_ID = 'windshot-brigade';
-const GAME_VERSION = '1.0.17';
+const GAME_VERSION = '1.0.19';
 const UPDATE_REPO = 'PieteIna123/windshot-brigade';
 const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/game.json';
 const UPDATE_TIMEOUT_MS = 8000;
@@ -215,7 +215,7 @@ function validatePayload(raw) {
     return { ok: false, code: 'bad_port' };
   }
   if (!isPromptText(prompt, 1, 6000)) return { ok: false, code: 'bad_prompt' };
-  if (!isPlainText(negativePrompt, 0, 2000)) return { ok: false, code: 'bad_negative' };
+  if (!isPromptText(negativePrompt, 0, 2000)) return { ok: false, code: 'bad_negative' };
 
   let seed = 0;
   if (Object.hasOwn(raw, 'seed')) {
@@ -756,6 +756,21 @@ function buildGraph(input, refs, seed) {
   return graph;
 }
 
+function loadedLorasFromGraph(graph) {
+  const out = [];
+  if (!graph || typeof graph !== 'object') return out;
+  for (const node of Object.values(graph)) {
+    if (!node || typeof node !== 'object' || !node.inputs || typeof node.inputs !== 'object') continue;
+    if (node.class_type !== 'LoraLoaderModelOnly' && node.class_type !== 'LoraLoader') continue;
+    const name = typeof node.inputs.lora_name === 'string' ? node.inputs.lora_name.trim() : '';
+    if (!name) continue;
+    const raw = node.inputs.strength_model !== undefined ? node.inputs.strength_model : node.inputs.strength;
+    const weight = Number(raw);
+    out.push({ path: name, weight: Number.isFinite(weight) ? weight : 0 });
+  }
+  return out;
+}
+
 async function queuePrompt(job, graph) {
   const body = JSON.stringify({ prompt: graph, client_id: randomUUID() });
   const response = await fetchLimited(job, '/prompt', {
@@ -1096,23 +1111,76 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
   }
 
   // 把本次 seed 写进邻舍 GUI 工作流的 KSampler，并关掉 randomize 控制（重试也不会被重掷）。
-  function applyHostWorkflowSeed(wf, seed) {
-    if (!wf || !Array.isArray(wf.nodes)) return wf;
-    for (const node of wf.nodes) {
-      if (!node || !Array.isArray(node.widgets_values)) continue;
-      if (node.type === 'KSampler') {
-        node.widgets_values[0] = seed;
-        if (node.widgets_values.length > 1 && node.widgets_values[1] === 'randomize') {
-          node.widgets_values[1] = 'fixed';
-        }
-      } else if (node.type === 'KSamplerAdvanced') {
-        node.widgets_values[1] = seed;
-      }
+  // GUI 工作流按宿主 guiToApi 的 inputs 顺序定位采样控件（apiToGui 生成的紧凑格式同样适用）。
+  function guiSamplerSeedSlot(wf, node) {
+    const type = node && node.type;
+    const want = type === 'KSampler' ? 'seed' : (type === 'KSamplerAdvanced' ? 'noise_seed' : '');
+    if (!want) return { index: -1, linked: false };
+    const inputs = Array.isArray(node.inputs) ? node.inputs : [];
+    const linkedSlots = new Set();
+    for (const link of Array.isArray(wf.links) ? wf.links : []) {
+      if (Array.isArray(link) && String(link[3]) === String(node.id)) linkedSlots.add(Number(link[4]));
     }
-    return wf;
+    let wvIdx = 0;
+    let sawWidget = false;
+    for (let i = 0; i < inputs.length; i += 1) {
+      const inp = inputs[i];
+      if (!inp || typeof inp !== 'object') continue;
+      const hasLink = linkedSlots.has(i);
+      const hasWidget = !!inp.widget;
+      if (hasWidget) sawWidget = true;
+      if (hasLink) {
+        if (hasWidget) {
+          wvIdx += 1;
+          if (type === 'KSampler' && inp.name === 'seed') wvIdx += 1;
+        }
+        if (inp.name === want) return { index: -1, linked: true };
+        continue;
+      }
+      if (!hasWidget) continue;
+      if (inp.name === want) return { index: wvIdx, linked: false };
+      wvIdx += (type === 'KSampler' && inp.name === 'seed') ? 2 : 1;
+    }
+    if (!sawWidget && Array.isArray(node.widgets_values)) {
+      if (type === 'KSampler' && node.widgets_values.length > 1) return { index: 0, linked: false };
+      if (type === 'KSamplerAdvanced' && node.widgets_values.length > 2) return { index: 1, linked: false };
+    }
+    return { index: -1, linked: false };
   }
 
-  // 邻舍成片 PNG 的 tEXt 区块（ComfyUI 把 API prompt 写进 prompt 文本块）。
+  function applyHostWorkflowSeed(wf, seed) {
+    if (!wf || typeof wf !== 'object') return 0;
+    let fixed = 0;
+    if (Array.isArray(wf.nodes)) {
+      for (const node of wf.nodes) {
+        if (!node || typeof node !== 'object') continue;
+        if (node.type !== 'KSampler' && node.type !== 'KSamplerAdvanced') continue;
+        const widgets = node.widgets_values;
+        if (!Array.isArray(widgets)) continue;
+        const slot = guiSamplerSeedSlot(wf, node);
+        if (slot.linked || slot.index < 0 || slot.index >= widgets.length) continue;
+        widgets[slot.index] = seed;
+        const control = widgets[slot.index + 1];
+        if (typeof control === 'string' && (control === 'randomize' || control === 'increment' || control === 'decrement' || control === 'fixed')) {
+          widgets[slot.index + 1] = 'fixed';
+        }
+        fixed += 1;
+      }
+      return fixed;
+    }
+    // API 格式：写具名输入；若该输入是连线（数组）则无法固定。
+    for (const node of Object.values(wf)) {
+      if (!node || typeof node !== 'object' || !node.inputs || typeof node.inputs !== 'object') continue;
+      const type = node.class_type;
+      const key = type === 'KSampler' ? 'seed' : (type === 'KSamplerAdvanced' ? 'noise_seed' : '');
+      if (!key || !Object.prototype.hasOwnProperty.call(node.inputs, key)) continue;
+      if (Array.isArray(node.inputs[key])) continue;
+      node.inputs[key] = seed;
+      fixed += 1;
+    }
+    return fixed;
+  }
+
   function parsePngTextChunks(buffer) {
     const out = Object.create(null);
     if (!Buffer.isBuffer(buffer) || buffer.length < 33) return out;
@@ -1141,29 +1209,36 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
 
   // 从 ComfyUI API prompt 读取真正生效的 sampler seed 与 LoRA（含邻舍全局 LoRA）。
   function hostReceiptFromPrompt(graph) {
-    const receipt = { seed: 0, loaded: [] };
+    const receipt = { seed: 0, seedText: '', loaded: [] };
     if (!graph || typeof graph !== 'object') return receipt;
     for (const node of Object.values(graph)) {
       if (!node || typeof node !== 'object' || !node.inputs || typeof node.inputs !== 'object') continue;
       const inputs = node.inputs;
       if (node.class_type === 'KSampler' || node.class_type === 'KSamplerAdvanced') {
+        if (receipt.seedText) continue;
         const raw = node.class_type === 'KSampler' ? inputs.seed : inputs.noise_seed;
-        const seed = Number(raw);
-        if (Number.isSafeInteger(seed) && seed > 0 && receipt.seed === 0) receipt.seed = seed;
+        if (typeof raw === 'number' && Number.isInteger(raw) && raw > 0 && Number.isFinite(raw)) {
+          if (Number.isSafeInteger(raw)) receipt.seed = raw;
+          receipt.seedText = String(raw);
+        } else if (typeof raw === 'string' && /^\d{1,24}$/.test(raw.trim()) && Number(raw.trim()) > 0) {
+          receipt.seedText = raw.trim();
+          const value = Number(receipt.seedText);
+          if (Number.isSafeInteger(value)) receipt.seed = value;
+        }
       } else if (node.class_type === 'LoraLoaderModelOnly' || node.class_type === 'LoraLoader') {
         const name = typeof inputs.lora_name === 'string' ? inputs.lora_name.trim() : '';
-        if (name) {
-          const weight = Number(inputs.strength_model);
-          receipt.loaded.push({ path: name, weight: Number.isFinite(weight) ? weight : 0 });
-        }
+        if (!name) continue;
+        const weight = Number(inputs.strength_model !== undefined ? inputs.strength_model : inputs.strength);
+        receipt.loaded.push({ path: name, weight: Number.isFinite(weight) ? weight : 0 });
       } else if (node.class_type === 'AnimaLoRARemapTagLoader') {
         const text = typeof inputs.text === 'string' ? inputs.text : '';
+        let match;
         HOST_LORA_TAG_RE.lastIndex = 0;
-        let m;
-        while ((m = HOST_LORA_TAG_RE.exec(text))) {
-          const weight = Number(m[2]);
-          const name = m[1].trim();
-          if (name) receipt.loaded.push({ path: name, weight: Number.isFinite(weight) ? weight : 1 });
+        while ((match = HOST_LORA_TAG_RE.exec(text)) !== null) {
+          const name = String(match[1] || '').trim();
+          const weight = Number(match[2]);
+          if (!name) continue;
+          receipt.loaded.push({ path: name, weight: Number.isFinite(weight) ? weight : 0 });
         }
       }
     }
@@ -1179,9 +1254,7 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
       if (!stat.isFile() || stat.size > MAX_PNG_BYTES) return null;
       const chunks = parsePngTextChunks(await fsp.readFile(full));
       if (!chunks.prompt) return null;
-      const receipt = hostReceiptFromPrompt(JSON.parse(chunks.prompt));
-      if (!receipt.loaded.length && receipt.seed === 0) return null;
-      return receipt;
+      return hostReceiptFromPrompt(JSON.parse(chunks.prompt));
     } catch {
       return null;
     }
@@ -1190,6 +1263,7 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
   async function runHostWorkflow(input, job) {
     const skill = await importHostImageSkill();
     const requestedSeed = Number.isInteger(input.seed) && input.seed > 0 ? input.seed : randomSeed();
+    const seedFix = { fixed: false };
     const options = {
       outputScope: 'game',
       gameId: GAME_ID,
@@ -1206,7 +1280,10 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
       promptScene: 'events',
       loras: hostWorkflowLoras(input),
       signal: job.signal,
-      transformWorkflow: (wf) => applyHostWorkflowSeed(wf, requestedSeed),
+      transformWorkflow: (wf) => {
+        seedFix.fixed = applyHostWorkflowSeed(wf, requestedSeed) > 0;
+        return wf;
+      },
     };
     // 像素档必须保持像素风：不叠加邻舍全局 LoRA（风格 LoRA 会压过像素 LoRA）。
     if (input.kind === 'pixel') options.globalLoraSnapshot = [];
@@ -1223,10 +1300,26 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
     }
     const captured = await readHostWorkflowReceipt(result.url);
     const requestedLoras = hostWorkflowLoras(input).map((item) => ({ path: item.path, weight: item.weight }));
+    let seedStatus = 'unverified';
+    let seed = 0;
+    let seedText = '';
+    if (captured && captured.seedText) {
+      seedStatus = 'verified';
+      seedText = captured.seedText;
+      if (captured.seed > 0 && captured.seed <= MAX_SEED) seed = captured.seed;
+    } else if (seedFix.fixed) {
+      seedStatus = 'requested';
+      seedText = String(requestedSeed);
+    }
+    const loadedStatus = !captured ? 'unverified' : (captured.loaded.length > 0 ? 'verified' : 'empty');
     return {
       url: result.url,
-      seed: captured && captured.seed > 0 ? captured.seed : requestedSeed,
-      loaded: captured && captured.loaded.length > 0 ? captured.loaded : requestedLoras,
+      seed: seed,
+      seedText: seedText,
+      seedStatus: seedStatus,
+      loaded: captured && loadedStatus === 'verified' ? captured.loaded : [],
+      loadedStatus: loadedStatus,
+      requested: { seed: requestedSeed, loras: requestedLoras },
     };
   }
 
@@ -1371,7 +1464,8 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
         ok: true,
         url: `/game-media/${GAME_ID}/${input.sessionId}/${saved.file}`,
         seed: usedSeed,
-        loaded: refs.charLoras.map((item) => ({ path: item.path, weight: item.weight })),
+        loaded: loadedLorasFromGraph(graph),
+        ...(input.kind === 'pixel' && refs.lora ? { pixelLora: refs.lora } : {}),
       });
     } catch (err) {
       let code = err && typeof err.code === 'string' ? err.code : 'unknown';

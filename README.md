@@ -7,7 +7,7 @@
 **浮空群岛 · 炮术远征 —— 单机原创的回合制弹道肉鸽**
 
 [![邻舍社区](https://img.shields.io/badge/%E9%82%BB%E8%88%8D%E7%A4%BE%E5%8C%BA-linshe--game-153c59)](https://github.com/topics/linshe-game)
-[![Version](https://img.shields.io/badge/version-1.0.16-ffbf39)](https://github.com/PieteIna123/windshot-brigade)
+[![Version](https://img.shields.io/badge/version-1.0.19-ffbf39)](https://github.com/PieteIna123/windshot-brigade)
 [![Engine](https://img.shields.io/badge/%E9%82%BB%E8%88%8D-5.1.0%2B-037e85)](https://github.com/topics/linshe-game)
 [![NSFW](https://img.shields.io/badge/NSFW-18%2B-cc4438)](#-nsfw-声明)
 
@@ -92,6 +92,19 @@
 游戏内「炮术手册」包含操作键位、职业、整备、航线等详细说明。
 
 ## 📝 更新记录
+
+### 1.0.19
+- 修复 1.0.18 中画册丢失四个辅助函数导致界面报「findRoot is not defined」的问题；生成、回执与改名逻辑与 1.0.18 相同。
+
+### 1.0.18
+- 承接代码审查修复：内置角色改名映射随存档保存；改名只迁移队伍、航线敌人、战斗单位与历史记录里属于该角色的引用，不再改动无关字段。
+- 回执改为读取成片 PNG 元数据并区分「工作流记录」与「本次请求」：可读时显示真实 seed（含超过 32 位的大 seed）与实际加载的 LoRA（含邻舍全局 LoRA）；元数据不可读时显示「未核实」并单列请求，客户端不再把请求值冒充实际值。
+- 跟随邻舍模式把请求的 seed 按要求写入采样器；像素档位不叠加邻舍全局 LoRA，角色 LoRA 与像素 LoRA 一并生效。
+- 批量补齐设置保存锁与停止时机（完成当前张后停止），开始前先准备/预检各角色并跳过尚无外观词或设置未就绪者；多行负面提示词、内置像素回执的固定 LoRA、AI 填词期间手动编辑的字段都得到保留。
+
+### 1.0.17
+- 跟随邻舍模式下，像素小人不再叠加邻舍全局 LoRA（避免风格 LoRA 压掉像素风），仍使用邻舍的工作流模板并强制注入像素 LoRA；角色 LoRA 继续生效。
+- 回执改为读取成片 PNG 元数据，显示真实 seed 与实际加载的 LoRA。
 
 ### 1.0.16
 - 修复「跟随邻舍」模式下，邻舍导入的角色与带 LoRA / 像素小人的生成没有走邻舍工作流、角色 LoRA 不生效的问题：请求保持 `mode: host`，由游戏扩展转发给邻舍自己的绘图管线（使用邻舍的工作流、全局 LoRA、画师串与负词），用户与角色 LoRA 一并载入，像素小人仍强制先挂像素 LoRA，成片归档到邻舍相册。

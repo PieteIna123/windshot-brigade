@@ -505,7 +505,7 @@
     for (let i = 0; i < 12; i++) {
       const raw = value[String(i)];
       if (typeof raw !== 'string') continue;
-      const name = raw.trim().slice(0, 12);
+      const name = Array.from(raw.trim()).slice(0, 12).join('').trim();
       if (name) out[String(i)] = name;
     }
     return out;

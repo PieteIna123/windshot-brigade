@@ -984,13 +984,7 @@
       if (text === null || !text) throw new Error(ERR.OUTPUT);
       modes[key] = text;
     }
-    // 完好血量（normal）固定为全身构图：AI 漏掉 full body 时自动补到最前面。
-    if (!/\bfull\s+body\b/i.test(modes.normal)) {
-      const merged = ('full body, ' + modes.normal).replace(/\s+/g, ' ').trim();
-      modes.normal = merged.length > MAX_MODE_PROMPT_CHARS
-        ? merged.slice(0, MAX_MODE_PROMPT_CHARS).replace(/[\s,;.]+$/g, '').trim()
-        : merged;
-    }
+    // 完好血量（normal）的 full body 由拼装阶段（ink.compose）统一以完整标签补齐，不在这里挤占模型输出额度。
     return { appearance: appearance, body: body, modes: modes };
   }
 

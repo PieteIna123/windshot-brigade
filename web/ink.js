@@ -175,6 +175,18 @@
     return text;
   }
 
+  // 检查文本里是否已有独立的完整标签（允许 (tag:1.2) 这样的加权写法）。
+  function hasExactTag(text, wanted) {
+    const parts = String(text).split(',');
+    for (let i = 0; i < parts.length; i += 1) {
+      let tag = parts[i].trim().toLowerCase().replace(/\s+/g, ' ');
+      const wrapped = tag.match(/^\((.*?)(?::\s*-?\d+(?:\.\d+)?)?\)$/);
+      if (wrapped) tag = wrapped[1].trim();
+      if (tag === wanted) return true;
+    }
+    return false;
+  }
+
   function compose(item, mode) {
     if (!isRecord(item)) fail('绘制参数必须是对象');
     if (MODES.indexOf(mode) === -1) fail('未知的绘画模式');
@@ -211,6 +223,11 @@
     if (body) prompt = joinTag(prompt, body);
     if (extra) prompt = joinTag(prompt, extra);
     prompt = appendUniqueTags(prompt, triggerTags);
+
+    // 完好血量（normal）固定全身构图：以完整标签补一次，避免挤占用户字段或重复。
+    if (mode === 'normal' && !hasExactTag(prompt, 'full body')) {
+      prompt = joinTag(prompt, 'full body');
+    }
 
     if (prompt.length > MAX_FULL_PROMPT) fail('完整 prompt 超过 6000 字');
 

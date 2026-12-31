@@ -387,6 +387,8 @@
     let aiToken = 0;
     let aiSeq = 0;
     let aiStartPromptRev = 0;
+    let aiStartBody = '';
+    let aiStartExtras = null;
     let saveActive = false;
     let saveSeq = 0;
     let rereadConfirming = false;
@@ -730,7 +732,7 @@
     }
 
     function startOriginalRead(draft, opts) {
-      if (!draft || draft.reading) return;
+      if (!draft || draft.reading) return Promise.resolve();
       opts = opts || {};
       const manual = opts.manual === true;
       const first = !manual && !draft.autoStarted && !draft.autoDone;
@@ -745,9 +747,13 @@
         text: manual ? '正在重读邻舍原词与本机绑定…' : '正在读取邻舍原词与本机绑定…'
       };
       if (!opts.fromEnsure) refreshVisible(draft.name, {});
-      runOriginalRead(draft, token, promptRevStart, loraRevStart, manual, first).catch(function (err) {
+      const task = runOriginalRead(draft, token, promptRevStart, loraRevStart, manual, first).catch(function (err) {
         finishReadFailure(draft, token, manual, shortError(err, '未知错误', 60));
+      }).then(function () {
+        if (draft.readPromise === task) draft.readPromise = null;
       });
+      draft.readPromise = task;
+      return task;
     }
 
     function findRoot() {
@@ -841,22 +847,11 @@
       };
     }
 
-    function ensureNormalFullBody(item, mode) {
-      if (!item || normalizeMode(mode) !== 'normal') return item;
-      const extras = isRecord(item.extras) ? item.extras : {};
-      const normalExtra = typeof extras.normal === 'string' ? extras.normal : '';
-      const source = typeof item.prompt === 'string' ? item.prompt : '';
-      if (/\bfull\s+body\b/i.test(source + ' ' + normalExtra)) return item;
-      extras.normal = normalExtra ? 'full body, ' + normalExtra : 'full body';
-      item.extras = extras;
-      return item;
-    }
-
     function composeDraft(draft, mode) {
       if (hasTempInvalid(draft)) {
         throw new Error('输入框中有待修正的 seed 或 LoRA 权重，请先修正。');
       }
-      const item = ensureNormalFullBody(preferenceItemFromDraft(draft), mode);
+      const item = preferenceItemFromDraft(draft);
       const seen = Object.create(null);
       for (let i = 0; i < item.loras.length; i += 1) {
         const path = item.loras[i].path;
@@ -1005,7 +1000,7 @@
         +   '<label class="at-diy-field"><span>负面提示词 <small>留空：跟随邻舍官方默认；本机模式用内置默认</small></span>'
         +   '<textarea class="st-textarea at-negative" data-at="negative" maxlength="' + MAX_NEGATIVE_LENGTH + '" spellcheck="false" placeholder="留空即可沿用官方默认；填入想排除的内容，如 lowres, blurry" aria-label="负面提示词">' + esc(neg) + '</textarea></label>'
         +   '<div class="at-prompt-meta"><span data-at="negative-hint">只替换你填写的这一项，不改工作流其他节点。</span><span data-at="negative-count">' + neg.length + '/' + MAX_NEGATIVE_LENGTH + '</span></div>'
-        +   '<label class="at-diy-field"><span>本档附加词（' + label + '） <small>留空：不追加任何词</small></span>'
+        +   '<label class="at-diy-field"><span>本档附加词（' + label + '） <small>留空：不追加任何词；完好档仍会自动补 full body</small></span>'
         +   '<textarea class="st-textarea at-extra" data-at="extra" maxlength="' + MAX_MODE_EXTRA_LENGTH + '" spellcheck="false" placeholder="可填写本档想追加的画面词；不需要就留空" aria-label="本档附加词">' + esc(extra) + '</textarea></label>'
         +   '<div class="at-prompt-meta"><span data-at="extra-hint">只追加到本档正词末尾；不改角色原词。</span><span data-at="extra-count">' + extra.length + '/' + MAX_MODE_EXTRA_LENGTH + '</span></div>'
         + '</div>'
@@ -1015,9 +1010,15 @@
     function receiptHtml(receipt) {
       if (!receipt) return '';
       const loaded = Array.isArray(receipt.loaded) ? receipt.loaded : [];
+      const loadedStatus = receipt.loadedStatus === 'verified' || receipt.loadedStatus === 'empty' || receipt.loadedStatus === 'unverified'
+        ? receipt.loadedStatus
+        : (loaded.length > 0 ? 'verified' : 'empty');
+      const seedStatus = receipt.seedStatus === 'verified' || receipt.seedStatus === 'requested' || receipt.seedStatus === 'unverified'
+        ? receipt.seedStatus
+        : (isValidPositiveSeed(receipt.seed) ? 'verified' : 'unverified');
       let loadedHtml = '';
-      if (loaded.length) {
-        loadedHtml = '<div class="at-receipt-loaded"><b>实际加载 LoRA（' + loaded.length + ' 项）</b><ul class="at-receipt-list">';
+      if (loadedStatus === 'verified' && loaded.length > 0) {
+        loadedHtml = '<div class="at-receipt-loaded"><b>工作流记录 LoRA（' + loaded.length + ' 项）</b><ul class="at-receipt-list">';
         for (let i = 0; i < loaded.length; i += 1) {
           const item = loaded[i] || {};
           const weightText = typeof item.weight === 'number' && Number.isFinite(item.weight)
@@ -1026,13 +1027,39 @@
           loadedHtml += '<li><code>' + esc(item.path) + '</code>' + weightText + '</li>';
         }
         loadedHtml += '</ul></div>';
+      } else if (loadedStatus === 'empty') {
+        loadedHtml = '<p class="at-receipt-empty">工作流记录未包含 LoRA 节点（未加载 LoRA）。</p>';
       } else {
-        loadedHtml = '<p class="at-receipt-empty">实际加载 LoRA：0 项（未加载 LoRA）。</p>';
+        loadedHtml = '<p class="at-receipt-empty">实际加载 LoRA：未核实（成片元数据不可读）。</p>';
       }
-      const seedValue = isValidSeed(receipt.seed) ? receipt.seed : 0;
+      let seedChip = '';
+      if (seedStatus === 'verified') {
+        const rawText = typeof receipt.seedText === 'string' && /^\d{1,24}$/.test(receipt.seedText) ? receipt.seedText : '';
+        const shown = rawText || (isValidPositiveSeed(receipt.seed) ? String(receipt.seed) : '');
+        const reusable = isValidPositiveSeed(receipt.seed);
+        seedChip = '<span class="at-chip">工作流记录 seed ' + esc(shown || '未知') + (reusable || !shown ? '' : '（超出可复用范围，仅展示）') + '</span>';
+      } else if (seedStatus === 'requested') {
+        const reqText = typeof receipt.seedText === 'string' && /^\d{1,24}$/.test(receipt.seedText) ? receipt.seedText : '';
+        seedChip = '<span class="at-chip">实际 seed 未核实（已请求固定 ' + esc(reqText || '未知') + '）</span>';
+      } else {
+        seedChip = '<span class="at-chip">实际 seed 未核实（成片元数据不可读）</span>';
+      }
+      let reqHtml = '';
+      if (receipt.requested && typeof receipt.requested === 'object') {
+        const req = receipt.requested;
+        const reqLoras = Array.isArray(req.loras) ? req.loras : [];
+        const reqPaths = [];
+        for (let i = 0; i < reqLoras.length; i += 1) {
+          const item = reqLoras[i] || {};
+          if (item.path) reqPaths.push(String(item.path) + ' × ' + formatWeight(item.weight));
+        }
+        reqHtml = '<p class="at-receipt-req">本次请求（不代表实际加载）：seed ' + esc(String(isValidSeed(req.seed) ? req.seed : 0))
+          + '；LoRA ' + (reqPaths.length ? esc(reqPaths.join('；')) : '无') + '</p>';
+      }
       return '<div class="at-receipt" data-at="receipt" role="status">'
-        + '<div class="at-receipt-head"><b>上次成功回执（实际加载回执）</b><span class="at-chip">实际 seed ' + seedValue + '</span></div>'
+        + '<div class="at-receipt-head"><b>上次成功回执（工作流记录 / 请求对照）</b>' + seedChip + '</div>'
         + loadedHtml
+        + reqHtml
         + '<p class="at-receipt-url"><b>图片地址</b><code>' + esc(receipt.url || '（未返回地址）') + '</code></p>'
         + '</div>';
     }
@@ -1075,7 +1102,7 @@
         + (host ? hostNoteHtml() : '')
         + aiRowHtml(draft)
         + '<textarea class="st-textarea at-prompt" data-role="prompt" data-at="prompt" maxlength="' + MAX_PROMPT_LENGTH + '" spellcheck="false" placeholder="请填写该角色的外观描述（英文更佳）：发型、眼睛、服饰轮廓、气质等。" aria-label="外观描述">' + esc(draft.prompt) + '</textarea>'
-        + '<div class="at-prompt-meta"><span data-at="prompt-hint">原样使用你的描述；拼装时只追加体型、下方 DIY 附加词与 LoRA 触发词，不注入风格词或安全底线词。</span><span data-at="prompt-count">' + String(draft.prompt).length + '/' + MAX_PROMPT_LENGTH + '</span></div>'
+        + '<div class="at-prompt-meta"><span data-at="prompt-hint">原样使用你的描述；拼装时只追加体型、下方 DIY 附加词与 LoRA 触发词；完好档缺 full body 时在合成时自动补一次，不注入风格词或安全底线词。</span><span data-at="prompt-count">' + String(draft.prompt).length + '/' + MAX_PROMPT_LENGTH + '</span></div>'
         + '<label class="at-diy-field at-body-field"><span>体型 / 体态（可选） <small>追加到外观词之后；重读邻舍原词不会覆盖</small></span>'
         + '<textarea class="st-textarea at-body" data-role="body" data-at="body" maxlength="' + MAX_BODY_LENGTH + '" spellcheck="false" placeholder="如 adult, mature female, tall, voluptuous, large breasts；或 adult, petite, short stature, flat chest, small breasts" aria-label="体型与体态描述">' + esc(draft.body === null || draft.body === undefined ? '' : draft.body) + '</textarea></label>'
         + '<div class="at-prompt-meta"><span data-at="body-hint">按角色体型填写（成年）；留空不追加。AI 填词会一并生成。</span><span data-at="body-count">' + String(draft.body === null || draft.body === undefined ? '' : draft.body).length + '/' + MAX_BODY_LENGTH + '</span></div>'
@@ -1252,6 +1279,8 @@
       aiDraft = null;
       aiToken = 0;
       aiStartPromptRev = 0;
+      aiStartBody = '';
+      aiStartExtras = null;
     }
 
     function validateDraftFields(draft, requirePrompt) {
@@ -1364,6 +1393,8 @@
           return;
         }
         aiStartPromptRev = draft.promptRev;
+        aiStartBody = draft.body;
+        aiStartExtras = mergeModeExtras(draft.extras);
       }
 
       setStatus(draft, 'loading', '正在请求邻舍游戏模型生成外观草稿…');
@@ -1381,31 +1412,44 @@
         }
         const parsed = normalizeAiResult(result);
         if (!parsed) throw new Error('AI 未返回可用的提示词');
-        const editedDuringRequest = draft.promptRev !== aiStartPromptRev;
+        const promptEdited = draft.promptRev !== aiStartPromptRev;
+        const bodyEdited = draft.body !== aiStartBody;
+        const startExtras = aiStartExtras || mergeModeExtras(null);
+        const merged = mergeModeExtras(draft.extras);
         clearAiToken(token);
         let applied = false;
-        if (editedDuringRequest) {
-          setStatus(draft, 'warn', 'AI 已返回，但等待期间有手动编辑，已保留当前文本。');
-        } else {
+        const keptParts = [];
+        if (promptEdited) keptParts.push('外观词');
+        if (bodyEdited) keptParts.push('体型');
+        let keptExtras = 0;
+        if (!promptEdited) {
           draft.prompt = parsed.prompt;
           draft.promptRev += 1;
           draft.promptSource = 'ai';
-          draft.body = parsed.body;
-          if (parsed.extras) {
-            const merged = mergeModeExtras(draft.extras);
-            for (let i = 0; i < EXTRA_MODES.length; i += 1) {
-              const key = EXTRA_MODES[i];
-              if (typeof parsed.extras[key] === 'string') {
-                merged[key] = cleanTextLength(parsed.extras[key], MAX_MODE_EXTRA_LENGTH);
-              }
-            }
-            draft.extras = merged;
-          }
-          setStatus(draft, 'ok', 'AI 已填入外观、体型与六档提示词，可继续修改；尚未保存或生成。');
           applied = true;
         }
+        if (!bodyEdited) {
+          draft.body = parsed.body;
+          applied = true;
+        }
+        if (parsed.extras) {
+          for (let i = 0; i < EXTRA_MODES.length; i += 1) {
+            const key = EXTRA_MODES[i];
+            if (typeof parsed.extras[key] !== 'string') continue;
+            if (merged[key] !== startExtras[key]) { keptExtras += 1; continue; }
+            merged[key] = cleanTextLength(parsed.extras[key], MAX_MODE_EXTRA_LENGTH);
+            applied = true;
+          }
+        }
+        draft.extras = merged;
+        if (keptExtras > 0) keptParts.push('附加词');
+        if (keptParts.length > 0) {
+          setStatus(draft, 'warn', 'AI 已返回：未手动修改的字段已填好，已保留等待期间手动编辑的' + keptParts.join('、') + '。');
+        } else {
+          setStatus(draft, 'ok', 'AI 已填入外观、体型与六档提示词，可继续修改；尚未保存或生成。');
+        }
         refreshVisible(draft.name, { syncPrompt: applied, syncBody: applied, syncExtras: applied });
-        toastSafe(applied ? 'AI 已填入全套提示词，尚未保存或生图' : '已保留等待期间的手动编辑');
+        toastSafe(keptParts.length > 0 ? '已填入未手动修改的字段' : 'AI 已填入全套提示词，尚未保存或生图');
       } catch (err) {
         if (!isAlive() || drafts[draft.name] !== draft || aiToken !== token) {
           if (aiToken === token) clearAiToken(token);
@@ -1798,7 +1842,7 @@
       if (!draft.reading) {
         setStatus(draft, 'info', text.trim()
           ? '已修改「' + label + '」附加词：只在本档追加，不改原词。'
-          : '「' + label + '」附加词已留空：本档不追加。');
+          : '「' + label + '」附加词已留空：' + (mode === 'normal' ? '完好档合成时仍会自动补 full body。' : '本档不追加。'));
       }
       refreshVisible(draft.name, {});
     }
@@ -2074,6 +2118,76 @@
       } catch (e) { /* ignore */ }
     }
 
+    function whenReadSettled(draft) {
+      const task = draft && draft.readPromise;
+      if (task && typeof task.then === 'function') return task;
+      return Promise.resolve();
+    }
+
+    // 后台准备草稿：确保导入角色的原词/绑定读取完成（供一键补齐预检）。
+    function prepare(ch) {
+      if (!isAlive() || !ch) return Promise.resolve(false);
+      const draft = ensureDraft(ch);
+      if (!draft) return Promise.resolve(false);
+      if (!draft.reading && draft.kind === 'custom' && !draft.fromPref && !draft.autoStarted) {
+        startOriginalRead(draft, { manual: false, fromEnsure: true });
+      }
+      const task = draft.reading ? whenReadSettled(draft) : Promise.resolve();
+      return task.then(function () {
+        if (!isAlive() || !draft) return false;
+        return !draft.reading && (draft.autoDone === true || draft.fromPref === true);
+      });
+    }
+
+    function check(ch, mode) {
+      if (!isAlive() || !ch) return { ok: false, reason: '角色无效' };
+      const draft = ensureDraft(ch);
+      if (!draft) return { ok: false, reason: '草稿不可用' };
+      if (draft.reading) return { ok: false, reason: '正在读取邻舍原词' };
+      if (pendingNow()) return { ok: false, reason: '正在 AI 填词或保存' };
+      try {
+        composeDraft(draft, normalizeMode(mode || 'normal'));
+      } catch (err) {
+        return { ok: false, reason: shortError(err, '外观词或绘图设置尚未就绪', 60) };
+      }
+      return { ok: true, reason: '' };
+    }
+
+    // 改名时迁移草稿与滚动位置，避免丢失尚未保存的编辑（含等待中的 AI 填词）。
+    function rename(oldName, newName) {
+      if (!isAlive()) return false;
+      const from = cleanName(oldName && typeof oldName === 'object' ? oldName.name : oldName);
+      const to = cleanName(newName && typeof newName === 'object' ? newName.name : newName);
+      if (!from || !to || from === to) return true;
+      const draft = drafts[from];
+      if (draft) {
+        draft.readToken += 1;
+        draft.reading = false;
+        if (aiActive && aiDraft === draft) {
+          aiSeq += 1;
+          aiActive = false;
+          aiDraft = null;
+          aiToken = 0;
+          aiStartPromptRev = 0;
+          aiStartBody = '';
+          aiStartExtras = null;
+        }
+        draft.name = to;
+        drafts[to] = draft;
+        delete drafts[from];
+      }
+      const keys = Object.keys(scrollCache);
+      for (let i = 0; i < keys.length; i += 1) {
+        const key = keys[i];
+        if (key.indexOf(from + '|') === 0) {
+          scrollCache[to + '|' + key.slice(from.length + 1)] = scrollCache[key];
+          delete scrollCache[key];
+        }
+      }
+      if (displayed && displayed.name === from) displayed.name = to;
+      return true;
+    }
+
     function html(ch, mode) {
       if (!ch) return '';
       const draft = ensureDraft(ch);
@@ -2139,7 +2253,7 @@
       if (!draft) throw new Error('未找到该角色的外观草稿。');
       if (pendingNow()) throw new Error('当前有 AI 或保存操作进行中，请稍候。');
       if (hasTempInvalid(draft)) throw new Error('输入框中有待修正的 seed 或 LoRA 权重，请先修正。');
-      const item = ensureNormalFullBody(preferenceItemFromDraft(draft), mode);
+      const item = preferenceItemFromDraft(draft);
       if (item.loras.length > MAX_LORAS) throw new Error('LoRA 最多 5 项。');
       const seenPaths = Object.create(null);
       for (let i = 0; i < item.loras.length; i += 1) {
@@ -2172,7 +2286,6 @@
     function normalizeReceipt(result) {
       const raw = isRecord(result) ? result : {};
       const url = typeof raw.url === 'string' ? raw.url : (typeof result === 'string' ? result : '');
-      const seed = isValidSeed(raw.seed) ? raw.seed : 0;
       const loaded = [];
       if (Array.isArray(raw.loaded)) {
         for (let i = 0; i < raw.loaded.length && loaded.length < 50; i += 1) {
@@ -2190,7 +2303,52 @@
           }
         }
       }
-      return { url: url, seed: seed, loaded: loaded };
+      let seedStatus;
+      if (raw.seedStatus === 'verified' || raw.seedStatus === 'requested' || raw.seedStatus === 'unverified') {
+        seedStatus = raw.seedStatus;
+      } else {
+        seedStatus = isValidPositiveSeed(raw.seed) ? 'verified' : 'unverified';
+      }
+      let seed = 0;
+      let seedText = '';
+      if (seedStatus === 'verified' && isValidSeed(raw.seed)) seed = raw.seed;
+      if (seedStatus !== 'unverified') {
+        if (typeof raw.seedText === 'string' && /^\d{1,24}$/.test(raw.seedText)) seedText = raw.seedText;
+        else if (seed > 0) seedText = String(seed);
+      }
+      let loadedStatus;
+      if (raw.loadedStatus === 'verified' || raw.loadedStatus === 'empty' || raw.loadedStatus === 'unverified') {
+        loadedStatus = raw.loadedStatus;
+      } else {
+        loadedStatus = loaded.length > 0 ? 'verified' : 'empty';
+      }
+      if (loadedStatus !== 'verified') loaded.length = 0;
+      let requested = null;
+      if (isRecord(raw.requested)) {
+        const reqSeed = Number(raw.requested.seed);
+        const reqLoras = [];
+        if (Array.isArray(raw.requested.loras)) {
+          for (let i = 0; i < raw.requested.loras.length && reqLoras.length < 50; i += 1) {
+            const item = raw.requested.loras[i];
+            if (!isRecord(item) || typeof item.path !== 'string' || !item.path.trim()) continue;
+            const w = Number(item.weight);
+            reqLoras.push({ path: item.path.trim(), weight: Number.isFinite(w) ? w : 0 });
+          }
+        }
+        requested = {
+          seed: Number.isInteger(reqSeed) && reqSeed >= 0 && reqSeed <= 2147483647 ? reqSeed : 0,
+          loras: reqLoras
+        };
+      }
+      return {
+        url: url,
+        seed: seed,
+        seedText: seedText,
+        seedStatus: seedStatus,
+        loaded: loaded,
+        loadedStatus: loadedStatus,
+        requested: requested
+      };
     }
 
     function receipt(ch, result) {
@@ -2202,7 +2360,7 @@
       const rec = normalizeReceipt(result);
       draft.receipt = rec;
       let locked = false;
-      if (draft.seed === 0 && isValidPositiveSeed(rec.seed)) {
+      if (draft.seed === 0 && rec.seedStatus === 'verified' && isValidPositiveSeed(rec.seed)) {
         draft.seed = rec.seed;
         delete draft.invalidFields.seed;
         locked = true;
@@ -2238,6 +2396,8 @@
         aiDraft = null;
         aiToken = 0;
         aiStartPromptRev = 0;
+        aiStartBody = '';
+        aiStartExtras = null;
       }
       delete drafts[key];
       const keys = Object.keys(scrollCache);
@@ -2264,6 +2424,8 @@
       aiDraft = null;
       aiToken = 0;
       aiStartPromptRev = 0;
+      aiStartBody = '';
+      aiStartExtras = null;
       saveActive = false;
       rereadConfirming = false;
       const names = Object.keys(drafts);
@@ -2297,9 +2459,12 @@
       html: html,
       after: after,
       ready: ready,
+      prepare: prepare,
+      check: check,
       pending: pending,
       request: request,
       receipt: receipt,
+      rename: rename,
       forget: forget,
       syncBrief: syncBrief,
       destroy: destroy
