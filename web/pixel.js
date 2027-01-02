@@ -14,6 +14,8 @@
 
   const GAME_MEDIA_RE = /^\/game-media\/windshot-brigade\/[A-Za-z0-9_-]{1,80}\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.png$/;
   const GAME_IMAGE_RE = /^\/images\/game\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|avif)$/;
+  // 内置角色自带的像素立绘（相对游戏页）：原图版战场小人直接用它，不再画旧的手绘像素矩阵。
+  const BUILTIN_PIXEL_RE = /^art\/pixel-(?:[0-9]|1[01])\.webp$/;
 
   const cache = new Map();
   const mountTokens = new WeakMap();
@@ -54,6 +56,7 @@
     if (typeof raw !== 'string') return '';
     const input = raw.trim();
     if (!input || /[\u0000-\u001f\u007f<>"']/.test(input)) return '';
+    if (BUILTIN_PIXEL_RE.test(input)) return input;
     if (!W.Host || typeof W.Host.url !== 'function') return '';
     let value = '';
     try { value = W.Host.url(input); } catch (err) { return ''; }
@@ -288,6 +291,29 @@
     }
   }
 
+  // 内置角色没有自制/重绘像素图时，回落到游戏自带的像素立绘 art/pixel-<look>.webp。
+  // 自建角色（profile.custom 里有同名条目）没有自己的像素图时返回空串，继续用手绘小人。
+  function builtinPixelUrl(name) {
+    try {
+      const profile = W.App && W.App.profile;
+      const custom = profile && Array.isArray(profile.custom) ? profile.custom : null;
+      for (let j = 0; custom && j < custom.length; j++) {
+        const item = custom[j];
+        if (item && item.name === name) return '';
+      }
+      const D = W.D;
+      const list = D && Array.isArray(D.cast) ? D.cast : null;
+      for (let k = 0; list && k < list.length && k < 12; k++) {
+        const item = list[k];
+        if (item && item.name === name) {
+          const lk = Number.isInteger(item.look) ? item.look : k;
+          if (lk >= 0 && lk <= 11) return 'art/pixel-' + lk + '.webp';
+        }
+      }
+    } catch (err) { /* 无内置角色表时不算内置 */ }
+    return '';
+  }
+
   // 从角色编辑资料 / 邻舍道具中取像素图地址，没有则返回空串。
   function url(name) {
     if (typeof name !== 'string' || !name) return '';
@@ -315,7 +341,7 @@
         }
       }
     } catch (err) { /* 资料不可读时视为无像素图 */ }
-    return '';
+    return builtinPixelUrl(name);
   }
 
   // 同步取已就绪成品；未就绪则后台预加载，不阻塞且吞掉错误。

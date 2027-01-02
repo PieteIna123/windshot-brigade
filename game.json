@@ -1,7 +1,7 @@
 {
   "id": "windshot-brigade",
   "name": "风铳旅团",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "自选三人登上浮空岛。调角蓄力，击碎掩体，合成职业卡，让辅助把王牌炮手再送上行动条。六战之后可挑战无尽航线。",
   "entry": "web/index.html",
   "serverEntry": "server/index.mjs",

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const GAME_ID = 'windshot-brigade';
-const GAME_VERSION = '1.2.1';
+const GAME_VERSION = '1.2.2';
 const UPDATE_REPO = 'PieteIna123/windshot-brigade';
 const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/game.json';
 const UPDATE_TIMEOUT_MS = 8000;
