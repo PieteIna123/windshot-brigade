@@ -1,0 +1,489 @@
+/* ---------- 像素战场 ---------- */
+
+.fg-field {
+  position: absolute;
+  left: 0;
+  top: 85px;
+  width: 1200px;
+  height: 540px;
+  z-index: 2;
+  overflow: hidden;
+  background: #8ed8e8;
+}
+
+.fg-canvas {
+  display: block;
+  width: 1200px;
+  height: 540px;
+}
+
+.fg-turnhint {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 16px 0 10px;
+  background: rgba(255, 247, 221, 0.94);
+  border: 2px solid #142e45;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  filter: drop-shadow(2px 2px 0 rgba(20, 46, 69, 0.4));
+  color: #142e45;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fg-turnhint.is-enemy {
+  background: rgba(20, 46, 69, 0.94);
+  border-color: #ffbf39;
+  color: #fff7dd;
+  filter: drop-shadow(2px 2px 0 rgba(5, 20, 34, 0.42));
+}
+
+/* ---------- 行动者体力条（战场层，不拦截点击） ---------- */
+
+.fg-actor-sp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: 190px;
+  height: 62px;
+  padding: 4px 8px 3px;
+  color: #ffffff;
+  background: rgba(4, 22, 39, 0.98);
+  border: 2px solid #ffd66b;
+  border-radius: 8px;
+  box-shadow: 0 3px 0 rgba(2, 12, 24, 0.78), inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+
+.fg-actor-sp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  height: 20px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.fg-actor-sp-lab {
+  flex: 0 0 auto;
+  color: #f0fffc;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 0 #00111d;
+}
+
+.fg-actor-sp-num {
+  flex: 0 0 auto;
+  color: #ffffff;
+  font-size: 21px;
+  line-height: 20px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #00111d;
+}
+
+.fg-actor-sp-track {
+  position: relative;
+  display: block;
+  height: 14px;
+  margin-top: 1px;
+  background: #020d18;
+  border: 2px solid #fff7dd;
+  box-shadow: inset 0 0 0 1px #071c2e;
+  overflow: hidden;
+}
+
+.fg-actor-sp-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #10c8b4 0%, #7ff6e2 58%, #eafffb 100%);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.20);
+}
+
+.fg-actor-sp-hint {
+  height: 15px;
+  margin-top: 1px;
+  color: #ffe6a6;
+  font-size: 13px;
+  line-height: 15px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 #00111d;
+}
+
+.fg-actor-sp.is-low {
+  border-color: #ff9f5a;
+}
+
+.fg-actor-sp.is-low .fg-actor-sp-fill {
+  background: linear-gradient(90deg, #ff7b3d 0%, #ffbf39 68%, #ffe8a3 100%);
+}
+
+.fg-actor-sp.is-short,
+.fg-actor-sp.is-empty {
+  border-color: #ff6a55;
+  background: rgba(45, 14, 22, 0.98);
+}
+
+.fg-actor-sp.is-short .fg-actor-sp-fill,
+.fg-actor-sp.is-empty .fg-actor-sp-fill {
+  background: linear-gradient(90deg, #cc4438 0%, #ff9a86 100%);
+}
+
+.fg-actor-sp.is-short .fg-actor-sp-hint,
+.fg-actor-sp.is-empty .fg-actor-sp-hint {
+  color: #ffe2da;
+}
+
+/* ---------- 全景 / 聚焦切换 ---------- */
+
+.fg-cam-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  height: 32px;
+  margin: 0;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #fff7dd;
+  background: rgba(7, 28, 48, 0.94);
+  border: 2px solid #ffbf39;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 rgba(4, 18, 32, 0.68);
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.fg-cam-toggle:hover:not(:disabled) {
+  background: #143f5b;
+}
+
+.fg-cam-toggle:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgba(4, 18, 32, 0.68);
+}
+
+.fg-cam-toggle:disabled {
+  opacity: 0.68;
+  cursor: default;
+}
+
+.fg-cam-opt {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  color: #b9d6df;
+}
+
+.fg-cam-opt.is-active {
+  background: #ffbf39;
+  color: #142e45;
+}
+
+.fg-cam-sep {
+  color: #6f8799;
+  font-weight: 700;
+}
+
+/* ---------- 敌方索敌预告 ---------- */
+
+.fg-threat {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.fg-reticle {
+  position: absolute;
+  width: 88px;
+  height: 88px;
+  transform: translate(-50%, -50%);
+}
+
+.fg-reticle::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 247, 221, 0.9);
+  box-shadow: 0 0 0 2px rgba(20, 46, 69, 0.55), inset 0 0 0 2px rgba(20, 46, 69, 0.4);
+}
+
+.fg-reticle-ring {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 50%;
+  border: 4px dashed #cc4438;
+  animation: fg-spin 7s linear infinite;
+}
+
+.fg-reticle-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  display: block;
+  border-radius: 50%;
+  border: 3px solid #cc4438;
+  background: rgba(255, 191, 57, 0.7);
+  box-shadow: 0 0 0 2px rgba(255, 247, 221, 0.9);
+  animation: fg-ret-pulse 0.9s ease-in-out infinite;
+}
+
+.fg-threat-tag {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  max-width: 372px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  background: rgba(16, 42, 64, 0.95);
+  border: 2px solid #ffbf39;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  filter: drop-shadow(3px 3px 0 rgba(5, 20, 34, 0.45));
+  color: #fff7dd;
+}
+
+.fg-threat-face {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: block;
+  overflow: hidden;
+  background: #fffdf2;
+  border: 2px solid #ffbf39;
+}
+
+.fg-threat-face img,
+.fg-threat-face .fg-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.fg-threat-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fg-threat-txt b {
+  font-size: 18px;
+  line-height: 21px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #ffbf39;
+  white-space: nowrap;
+}
+
+.fg-threat-txt > span:not(.fg-threat-bar) {
+  font-size: 18px;
+  line-height: 21px;
+  font-weight: 700;
+  color: #fff7dd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fg-threat-bar {
+  display: block;
+  width: 100%;
+  min-width: 190px;
+  height: 7px;
+  margin-top: 2px;
+  background: rgba(255, 247, 221, 0.2);
+  border: 1px solid rgba(255, 247, 221, 0.62);
+  overflow: hidden;
+}
+
+.fg-threat-bar i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #ffbf39, #ff6a55);
+}
+
+/* ---------- 玩家操作时的实时短预告（复用左上威胁位，与敌方预告互斥） ---------- */
+
+.fg-forecast {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 4;
+  max-width: 408px;
+  pointer-events: none;
+}
+
+.fg-forecast.is-sp-shift {
+  left: auto;
+  right: 14px;
+}
+
+.fg-forecast-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 408px;
+  padding: 6px 12px 6px 6px;
+  background:
+    linear-gradient(135deg, rgba(255, 191, 57, 0.14) 0 16%, rgba(255, 191, 57, 0) 16% 100%),
+    rgba(10, 36, 56, 0.96);
+  border: 2px solid #ffbf39;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  filter: drop-shadow(3px 3px 0 rgba(5, 20, 34, 0.45));
+  color: #fff7dd;
+}
+
+.fg-forecast-face,
+.fg-forecast-tface {
+  flex: 0 0 auto;
+  display: block;
+  overflow: hidden;
+  background: #fffdf2;
+  border: 2px solid #ffbf39;
+}
+
+.fg-forecast-face {
+  width: 48px;
+  height: 48px;
+}
+
+.fg-forecast-tface {
+  width: 38px;
+  height: 38px;
+  border-color: #6fead4;
+}
+
+.fg-forecast-face img,
+.fg-forecast-face .fg-face,
+.fg-forecast-tface img,
+.fg-forecast-tface .fg-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.fg-forecast-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fg-forecast-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.fg-forecast-head b {
+  flex: 0 0 auto;
+  color: #ffbf39;
+  font-size: 18px;
+  line-height: 21px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.fg-forecast-rule {
+  flex: 0 1 auto;
+  display: inline-block;
+  max-width: 138px;
+  height: 22px;
+  padding: 0 6px;
+  overflow: hidden;
+  background: #037e85;
+  color: #fffdf2;
+  border: 1.5px solid #6fead4;
+  font-size: 15px;
+  line-height: 19px;
+  font-style: normal;
+  font-weight: 900;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fg-forecast-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.fg-forecast-enemy,
+.fg-forecast-target {
+  min-width: 0;
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 900;
+}
+
+.fg-forecast-enemy {
+  color: #fff7dd;
+}
+
+.fg-forecast-target {
+  color: #ffbf39;
+}
+
+.fg-forecast-verb {
+  flex: 0 0 auto;
+  color: #cfeee7;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.fg-forecast-none {
+  color: #ffd8a0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+

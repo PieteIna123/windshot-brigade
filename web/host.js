@@ -531,7 +531,7 @@
   function fallbackCleanExtras(value) {
     const out = {};
     if (!isPlainObject(value)) return out;
-    const keys = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel'];
+    const keys = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel', 'cutin'];
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i];
       if (typeof value[key] === 'string') out[key] = value[key].trim().slice(0, 600);
@@ -590,7 +590,9 @@
       volume: 0.38,
       speed: 1,
       shake: true,
+      cutin: true,
       pixelArt: 'art',
+      portraitFit: 'cover',
       unlocked: [],
       custom: [],
       edits: [],
@@ -616,6 +618,7 @@
     }
     const shake = typeof src.shake === 'boolean' ? src.shake : true;
     const pixelArt = src.pixelArt === 'classic' ? 'classic' : 'art';
+    const portraitFit = src.portraitFit === 'tall' ? 'tall' : 'cover';
 
     const unlocked = [];
     if (Array.isArray(src.unlocked)) {
@@ -648,6 +651,7 @@
         if (Object.prototype.hasOwnProperty.call(item, 'pixel')) entry.pixel = cleanUrl(item.pixel);
         entry.d75 = cleanUrl(item.d75);
         entry.d25 = cleanUrl(item.d25);
+        entry.cutin = cleanUrl(item.cutin);
         entry.ko = cleanUrl(item.ko);
         if (item.foe === true) {
           entry.foe = true;
@@ -674,6 +678,7 @@
           pixel: cleanUrl(item.pixel),
           d75: cleanUrl(item.d75),
           d25: cleanUrl(item.d25),
+          cutin: cleanUrl(item.cutin),
           ko: cleanUrl(item.ko)
         });
       }
@@ -688,7 +693,9 @@
     out.volume = volume;
     out.speed = speed;
     out.shake = shake;
+    out.cutin = src.cutin !== false;
     out.pixelArt = pixelArt;
+    out.portraitFit = portraitFit;
     out.unlocked = unlocked;
     out.custom = custom;
     out.edits = edits;
@@ -1727,7 +1734,8 @@
       mode: paint.mode,
       port: paint.port,
       prompt: finalPrompt,
-      negativePrompt: finalNegative
+      negativePrompt: finalNegative,
+      portraitFit: isPlainObject(profile) && profile.portraitFit === 'tall' ? 'tall' : 'cover'
     };
     if (opts) {
       requestBody.loras = opts.loras.map(function (item) {
@@ -1887,6 +1895,17 @@
     }
   }
 
+  // 读取邻舍 ComfyUI 的显存容量，用于战斗立绘画幅设置的推荐提示。
+  async function gpuInfo() {
+    const res = await extPost('/gpu-info', {}, '读取显存信息失败：邻舍返回数据格式异常', '读取显存信息失败，请稍后重试');
+    return {
+      ok: res.ok === true,
+      vramTotal: typeof res.vramTotal === 'number' && Number.isFinite(res.vramTotal) ? res.vramTotal : 0,
+      device: typeof res.device === 'string' ? res.device : '',
+      error: typeof res.error === 'string' ? res.error : ''
+    };
+  }
+
   // 向 GitHub 仓库检查新版本：经游戏扩展转发，iframe 不直接连外网。
   async function checkUpdate() {
     const res = await extPost('/update-check', {}, '检查更新失败：邻舍返回数据格式异常', '检查更新失败，请稍后重试');
@@ -1920,6 +1939,7 @@
     image: image,
     loras: loras,
     bindings: bindings,
+    gpuInfo: gpuInfo,
     checkUpdate: checkUpdate
   };
 

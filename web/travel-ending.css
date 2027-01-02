@@ -1,0 +1,542 @@
+/* ============================================================
+   终章画面
+   ============================================================ */
+
+.tv-end {
+  background: linear-gradient(180deg, #0b2238 0%, #13435e 48%, #0a3047 100%);
+}
+
+.tv-end--lost .tv-scene-bg {
+  filter: grayscale(0.5) brightness(0.62) saturate(0.72) contrast(1.06);
+}
+
+.tv-end--win .tv-scene-bg {
+  filter: saturate(1.16) brightness(1.04) contrast(1.02);
+}
+
+.tv-end-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.tv-end--lost .tv-end-wash {
+  background:
+    radial-gradient(ellipse at 78% 76%, rgba(223, 104, 76, 0.36) 0%, rgba(223, 104, 76, 0) 52%),
+    linear-gradient(180deg, rgba(7, 22, 38, 0.9) 0%, rgba(12, 38, 60, 0.8) 45%, rgba(64, 34, 50, 0.78) 100%);
+}
+
+.tv-end--win .tv-end-wash {
+  background: linear-gradient(180deg, rgba(9, 55, 76, 0.58) 0%, rgba(255, 196, 86, 0.22) 46%, rgba(6, 55, 76, 0.82) 100%);
+}
+
+.tv-end-sun {
+  position: absolute;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.tv-end--win .tv-end-sun {
+  left: 9%;
+  top: 8%;
+  width: 450px;
+  height: 450px;
+  background: radial-gradient(circle, rgba(255, 247, 205, 0.95) 0%, rgba(255, 198, 76, 0.48) 38%, rgba(255, 191, 57, 0) 70%);
+  animation: tv-sun-breathe 4.6s ease-in-out infinite alternate;
+}
+
+.tv-end--lost .tv-end-sun {
+  right: 4%;
+  bottom: 4%;
+  width: 390px;
+  height: 390px;
+  background: radial-gradient(circle, rgba(255, 145, 108, 0.52) 0%, rgba(204, 68, 56, 0.2) 42%, rgba(204, 68, 56, 0) 70%);
+}
+
+.tv-end-main {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  top: 92px;
+  bottom: 54px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 540px;
+  align-items: center;
+  gap: 44px;
+}
+
+.tv-end-story {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.tv-end-story .tv-kicker {
+  color: var(--tv-cream);
+  font-size: 17px;
+  letter-spacing: 2px;
+  text-shadow: 0 2px 0 rgba(5, 24, 40, 0.8);
+}
+
+.tv-end-status-row {
+  margin-top: 8px;
+}
+
+.tv-end-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  background: var(--tv-gold);
+  color: var(--tv-ink);
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  filter: drop-shadow(3px 4px 0 rgba(5, 24, 40, 0.4));
+  transform: rotate(-1.5deg);
+}
+
+.tv-end--lost .tv-end-seal {
+  background: var(--tv-red);
+  color: var(--tv-cream);
+}
+
+.tv-end-title {
+  margin-top: 6px;
+  color: #fffdf2;
+  font-size: 58px;
+  line-height: 1.08;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 3px;
+  text-shadow: 4px 4px 0 var(--tv-ink), 0 0 26px rgba(255, 214, 114, 0.3);
+}
+
+.tv-end--lost .tv-end-title {
+  text-shadow: 4px 4px 0 #081a2c, 0 0 22px rgba(204, 68, 56, 0.35);
+}
+
+.tv-end-sub {
+  max-width: 640px;
+  margin-top: 10px;
+  color: #fff7dd;
+  font-size: 21px;
+  line-height: 1.55;
+  font-weight: 700;
+  text-shadow: 2px 2px 0 rgba(7, 28, 45, 0.82);
+}
+
+.tv-end-crew-wrap {
+  margin-top: 18px;
+}
+
+.tv-end-crew-title {
+  margin-bottom: 8px;
+  color: var(--tv-cream);
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-shadow: 2px 2px 0 rgba(7, 28, 45, 0.8);
+}
+
+.tv-end-crew {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tv-end-crew-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 5px;
+  background: rgba(255, 253, 242, 0.94);
+  border: 3px solid var(--tv-ink);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  filter: drop-shadow(3px 4px 0 rgba(5, 24, 40, 0.34));
+}
+
+.tv-end-crew-face {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  overflow: hidden;
+  background: var(--tv-ink);
+  border-radius: 50%;
+}
+
+.tv-end-crew-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  background: #fff;
+  border-radius: 50%;
+}
+
+.tv-end-crew-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tv-end-crew-text b {
+  color: var(--tv-ink);
+  font-size: 19px;
+  line-height: 1.15;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.tv-end-crew-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--tv-teal);
+  font-size: 15px;
+  line-height: 1.15;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tv-end-crew-member.is-lost .tv-end-crew-img {
+  filter: grayscale(1) brightness(0.72);
+}
+
+.tv-end-crew-member.is-lost .tv-end-crew-badge {
+  color: var(--tv-red);
+}
+
+.tv-end-crew-member.is-lost .tv-end-crew-text b {
+  color: #526b78;
+}
+
+.tv-end-crew-empty {
+  color: var(--tv-cream);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tv-end-ledger {
+  height: 492px;
+  padding: 4px;
+  background: var(--tv-ink);
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px));
+  filter: drop-shadow(9px 10px 0 rgba(4, 20, 34, 0.42));
+}
+
+.tv-end-ledger-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 20px 28px 22px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fffdf2 0%, #fff2d2 100%);
+  clip-path: polygon(0 0, calc(100% - 23px) 0, 100% 23px, 100% 100%, 23px 100%, 0 calc(100% - 23px));
+}
+
+.tv-end-ledger-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid var(--tv-ink);
+}
+
+.tv-end-ledger-head .tv-kicker {
+  color: var(--tv-teal);
+}
+
+.tv-end-ledger-head h2 {
+  color: var(--tv-ink);
+  font-size: 31px;
+  line-height: 1.1;
+  font-weight: 900;
+  font-style: italic;
+}
+
+.tv-end-score-row {
+  position: relative;
+  flex: 0 0 auto;
+  margin-top: 8px;
+  padding-bottom: 8px;
+  border-bottom: 2px dashed rgba(20, 46, 69, 0.28);
+}
+
+.tv-end-score-label {
+  display: block;
+  color: #486278;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.tv-end-score-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1;
+}
+
+.tv-end-score {
+  color: var(--tv-red);
+  font-size: 68px;
+  line-height: 1.02;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -1px;
+  text-shadow: 3px 3px 0 rgba(20, 46, 69, 0.16);
+}
+
+.tv-end--win .tv-end-score {
+  color: #b85a10;
+}
+
+.tv-end-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: #405e70;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.tv-end-best b {
+  color: var(--tv-ink);
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.tv-end-facts {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+
+.tv-end-facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  padding: 4px 2px;
+  border-bottom: 1px dotted rgba(20, 46, 69, 0.26);
+}
+
+.tv-end-facts > div:last-child {
+  border-bottom: none;
+}
+
+.tv-end-facts dt {
+  color: #486278;
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tv-end-facts dd {
+  color: var(--tv-ink);
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 900;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tv-end-facts dd.is-lost {
+  color: var(--tv-red);
+}
+
+.tv-end-facts dd.is-win {
+  color: #9b530e;
+}
+
+.tv-end-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.tv-end-btns .tv-act-frame {
+  width: 100%;
+  height: 62px;
+}
+
+.tv-end-btns .tv-act-btn {
+  width: 100%;
+  min-width: 0;
+  padding: 0 14px;
+  font-size: 22px;
+}
+
+/* ============================================================
+   无航程回退画面
+   ============================================================ */
+
+.tv-empty-screen {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #8bdfe7 0%, #d8f6ee 46%, #0d6e84 46.5%, #0a4f68 100%);
+}
+
+.tv-empty-panel {
+  width: 560px;
+  padding: 32px 36px 34px;
+  background: var(--tv-paper);
+  border: 4px solid var(--tv-ink);
+  clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+  filter: drop-shadow(9px 10px 0 rgba(10, 35, 55, 0.36));
+}
+
+.tv-empty-panel .tv-kicker {
+  color: var(--tv-teal);
+}
+
+.tv-empty-panel h1 {
+  margin-top: 4px;
+  color: var(--tv-ink);
+  font-size: 42px;
+  line-height: 1.15;
+  font-weight: 900;
+  font-style: italic;
+}
+
+.tv-empty-text {
+  margin-top: 10px;
+  color: #3c5c70;
+  font-size: 20px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.tv-empty-actions {
+  display: flex;
+  margin-top: 20px;
+}
+
+/* ============================================================
+   动画
+   ============================================================ */
+
+@keyframes tv-node-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -4px;
+  }
+}
+
+@keyframes tv-dash-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+@keyframes tv-halo-pulse {
+  from {
+    stroke-width: 4;
+    fill: rgba(255, 191, 57, 0.1);
+  }
+  to {
+    stroke-width: 8;
+    fill: rgba(255, 191, 57, 0.22);
+  }
+}
+
+@keyframes tv-halo-turn {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -34;
+  }
+}
+
+@keyframes tv-ticket-glow {
+  0% {
+    opacity: 0.32;
+  }
+  100% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes tv-rays-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tv-confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -30px, 0) rotate(var(--cr, 0deg));
+  }
+  6% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--cdx, 40px), 860px, 0) rotate(calc(var(--cr, 0deg) + 560deg));
+  }
+}
+
+@keyframes tv-sun-breathe {
+  from {
+    opacity: 0.82;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-node.is-current .tv-node-disc,
+  .tv-edge--current,
+  .tv-select-halo,
+  .tv-ticket-float::before,
+  .tv-confetti,
+  .tv-clear-rays,
+  .tv-end--win .tv-end-sun {
+    animation: none !important;
+  }
+
+  .tv-ticket-float::before {
+    opacity: 0.6;
+  }
+}

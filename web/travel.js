@@ -638,33 +638,36 @@
     const tx = round1(to.x);
     const ty = round1(to.y);
     const mx = round1((fx + tx) / 2);
-    const my = (fy + ty) / 2;
-    const dir = (from.layerIndex + from.indexInLayer) % 2 === 0 ? 1 : -1;
-    const bend = (24 + Math.min(46, Math.abs(tx - fx) * 0.1 + Math.abs(ty - fy) * 0.08)) * dir;
-    const cy = round1(clamp(my + bend, 22, MAP_H - 22));
-    return { d: 'M ' + fx + ' ' + fy + ' Q ' + mx + ' ' + cy + ' ' + tx + ' ' + ty };
+    return { d:'M' + fx + ' ' + fy + ' C' + mx + ' ' + fy + ' ' + mx + ' ' + ty + ' ' + tx + ' ' + ty };
   }
 
-  function windFlagSVG(x, y, wind) {
-    const w = windValue(wind);
-    const cls = windClass(w);
-    const px = round1(x - 39);
-    const topY = round1(y - 58);
-    const len = w === 0 ? 9 : 12 + Math.abs(w) * 4;
-    const L = w < 0 ? -len : len;
-    const d = 'M ' + px + ' ' + topY +
-      ' C ' + round1(px + L * 0.34) + ' ' + round1(topY - 5) + ', ' +
-      round1(px + L * 0.68) + ' ' + round1(topY + 5) + ', ' +
-      round1(px + L) + ' ' + round1(topY + 1) +
-      ' L ' + round1(px + L) + ' ' + round1(topY + 16) +
-      ' C ' + round1(px + L * 0.68) + ' ' + round1(topY + 21) + ', ' +
-      round1(px + L * 0.34) + ' ' + round1(topY + 11) + ', ' +
-      px + ' ' + round1(topY + 16) + ' Z';
-    return '<g class="tv-flag tv-flag--' + cls + '">' +
-      '<line class="tv-flag-pole" x1="' + px + '" y1="' + round1(topY - 4) + '" x2="' + px + '" y2="' + round1(y - 28) + '"></line>' +
-      '<circle class="tv-flag-cap" cx="' + px + '" cy="' + round1(topY - 5) + '" r="3.2"></circle>' +
-      '<path class="tv-flag-cloth" d="' + d + '"></path>' +
-      '</g>';
+  function compass(cx,cy,r=55){
+    const f=n=>Math.round(n*10)/10;
+    const p=(a,s)=>[f(s*Math.sin(a*Math.PI/180)),f(-s*Math.cos(a*Math.PI/180))];
+    let mi='',ma='',st='',lt='';
+    for(let a=0;a<360;a+=7.5){
+      if(a<11||a>349)continue;
+      const [x1,y1]=p(a,a%45?r-4:r-6.5),[x2,y2]=p(a,r-1.5);
+      const t=`M${x1} ${y1}L${x2} ${y2}`;
+      if(a%45)mi+=t;else ma+=t;
+    }
+    for(let i=0;i<8;i++){
+      const a=i*45,R=i?i%2?r*.44:r*.6:r*.75;
+      const [tx,ty]=p(a,R),[lx,ly]=p(a-22.5,r*.21),[rx,ry]=p(a+22.5,r*.21);
+      st+=(i?'L':'M')+`${tx} ${ty}L${rx} ${ry}`;
+      lt+=`M0 0L${lx} ${ly}L${tx} ${ty}Z`;
+    }
+    return `<g transform="translate(${f(cx)} ${f(cy)})" color="#93e4ec" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle r="${f(r)}" stroke-opacity=".85"/><circle r="${f(r*.8)}" stroke-opacity=".55"/><path d="${mi}" stroke-opacity=".55"/><path d="${ma}" stroke-opacity=".9"/><path d="${st}Z" fill="#0f3b5c" stroke="none"/><path d="${lt}" fill="currentColor" stroke="none"/><text y="${f(-r*.836)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${f(r*.164)}" font-weight="700" fill="currentColor" stroke="none">N</text></g>`;
+  }
+
+  function navScale(layers, positions) {
+    return layers.map(function (layer, i) {
+      const row = positions.filter(p => p.layerIndex === i);
+      if (!row.length) return '';
+      const x = round1(row.reduce((n,p)=>n+p.x,0) / row.length);
+      const label = String(stageOf(row[0].node)||i+1).padStart(2,'0');
+      return '<g class="tv-meridian" transform="translate('+x+' 0)"><path d="M0 36V502"/><text y="25">'+label+'</text></g>';
+    }).join('');
   }
 
   /* ---------- 航线画面 ---------- */
@@ -687,7 +690,7 @@
       mark = '<span class="tv-node-mark tv-node-mark--skipped" aria-hidden="true">' + icon('cross', 14) + '</span>';
     } else if (state === 'future') {
       stateText = '后续航路';
-      mark = '<span class="tv-node-mark tv-node-mark--future" aria-hidden="true">' + icon('flag', 14) + '</span>';
+
     } else if (state === 'far') {
       stateText = '未选远路';
       mark = '<span class="tv-node-mark tv-node-mark--far" aria-hidden="true">' + icon('lock', 14) + '</span>';
@@ -719,7 +722,7 @@
       '<span class="tv-node-disc">' +
       '<span class="tv-node-core">' + icon(k.icon, 32) + '</span>' +
       '</span>' +
-      '<span class="tv-node-stage">' + stage + '</span>' + mark + windHtml +
+      mark + windHtml +
       '<span class="tv-node-label" title="' + esc(name) + '">' + esc(name) + '</span>' +
       urgentMark +
       bonusMark +
@@ -917,14 +920,14 @@
     const loss = Math.max(0, Math.floor(num(r.loss, 0)));
     const lossText = loss > 0 ? '-' + loss : '0';
 
+    // 仅描亮所选节点的下一跳，不能把所有可达路线都误画为已选。
     const edgesSVG = edges.map(function (e) {
       const geo = edgeGeometry(e.from, e.to);
-      return '<g class="tv-edge-group"><path class="tv-edge-base" d="' + geo.d + '"></path>' +
+      const on = e.from.idKey === selectedPos?.idKey;
+      return '<g class="tv-edge-group' + (on ? ' is-course' : '') + '" data-from="' + esc(e.from.idKey) + '">' +
+        '<path class="tv-edge-base" d="' + geo.d + '"></path>' +
         '<path class="tv-edge tv-edge--' + e.state + '" d="' + geo.d + '"></path></g>';
     }).join('');
-    const flagsSVG = positions.filter(function (p) {
-      return states.get(p.idKey) === 'current';
-    }).map(function (p) { return windFlagSVG(p.x, p.y, p.node.wind); }).join('');
     const halo = selectedPos
       ? '<circle id="tv-halo" class="tv-select-halo" cx="' + round1(selectedPos.x) + '" cy="' + round1(selectedPos.y) + '" r="49"></circle>'
       : '<circle id="tv-halo" class="tv-select-halo" cx="0" cy="0" r="49" style="display:none"></circle>';
@@ -935,10 +938,9 @@
 
     const mapHtml = positions.length
       ? '<svg class="tv-map-svg" viewBox="0 0 ' + MAP_W + ' ' + MAP_H + '" aria-hidden="true">' +
-        '<circle class="tv-chart-ring" cx="445" cy="286" r="238"></circle>' +
-        '<circle class="tv-chart-ring tv-chart-ring--inner" cx="445" cy="286" r="164"></circle>' +
-        edgesSVG + halo + flagsSVG +
-        '</svg>' + nodesHtml
+        navScale(layers, positions) + compass(826,88,49) + edgesSVG + halo +
+        '</svg>' + nodesHtml +
+        '<div class="tv-key" aria-hidden="true"><span>已通过</span><span>可选</span><span>选中后的分支</span><span>后续航路</span></div>'
       : '<div class="tv-map-empty">' + icon('map', 42) + '<span>海图之上暂无可选航线。</span></div>';
 
     const selectedNode = selectedPos ? selectedPos.node : null;
@@ -1001,6 +1003,9 @@
         const on = btn.getAttribute('data-node-id') === key;
         btn.classList.toggle('is-selected', on);
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      for (const line of root.querySelectorAll('.tv-edge-group')) {
+        line.classList.toggle('is-course',line.dataset.from === key);
       }
       const haloEl = root.querySelector('#tv-halo');
       if (haloEl) {

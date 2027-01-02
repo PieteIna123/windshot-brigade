@@ -14,7 +14,7 @@
   const MAX_NEGATIVE_LENGTH = 2000;
   const MAX_MODE_EXTRA_LENGTH = 600;
   const MAX_BODY_LENGTH = 300;
-  const EXTRA_MODES = Object.freeze(['normal', 'd75', 'damage', 'd25', 'ko', 'pixel']);
+  const EXTRA_MODES = Object.freeze(['normal', 'd75', 'damage', 'd25', 'ko', 'pixel', 'cutin']);
 
   function isRecord(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -36,6 +36,7 @@
     if (mode === 'd25') return '重损';
     if (mode === 'ko') return '倒地';
     if (mode === 'pixel') return '像素';
+    if (mode === 'cutin') return '奥义';
     return '完好';
   }
 

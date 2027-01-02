@@ -1,0 +1,37 @@
+.wg-tip {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(305px, 94vw);
+  padding: 10px 14px;
+  background: #102638fa;
+  color: #fff9e2;
+  border: 1px solid #78c1c4;
+  border-left: 4px solid #ffc966;
+  box-shadow: 0 6px 18px #041d3455;
+  font-size: clamp(13px, 1.2vw, 16px);
+  line-height: 1.55;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  pointer-events: none;
+}
+.wg-tip strong { display: block; color: #ffce71; margin-bottom: 3px; }
+.wg-tip em { display: block; color: #ffac9c; font-style: normal; margin-top: 3px; }
+.fg-actor-sp-fill, .fg-charge-fill { position: relative; overflow: hidden; }
+.fg-charge-fill { position: absolute; }
+@media (prefers-reduced-motion: no-preference) {
+  .fg-actor-sp-fill::before, .fg-charge-fill::before {
+    position: absolute;
+    content: "";
+    inset: 0;
+    background: linear-gradient(110deg, transparent 20%, #ffffff24 37%, #ffffff95 49%, transparent 54%, #ffffff64 57%, transparent 70%);
+    animation: fg-shimmer 2.45s ease-in-out infinite;
+  }
+  .fg-charge-fill::before { animation-duration: .78s; }
+}
+@keyframes fg-shimmer {
+  from { transform: translateX(-90%); }
+  68%, to { transform: translateX(90%); }
+}

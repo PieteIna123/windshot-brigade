@@ -947,6 +947,53 @@
   }
 }
 
+/* 034 · 重绘工坊：一级步骤标题（仅 .st-redraw 内；本文件晚于 studio.css 加载） */
+.st-redraw .st-step {
+  gap: 8px;
+}
+
+.st-redraw .st-step-head {
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+  padding: 0 0 7px;
+  border-bottom: 2px solid var(--ink, #142e45);
+  color: var(--ink, #142e45);
+  font-size: 23px;
+  line-height: 1.25;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.st-redraw .st-step-head > span:nth-of-type(2) {
+  font-weight: 900;
+  -webkit-text-stroke: 0.3px currentColor;
+}
+
+.st-redraw .st-step-no {
+  flex: 0 0 29px;
+  width: 29px;
+  height: 29px;
+  border: 2px solid var(--ink, #142e45);
+  font-size: 17px;
+  line-height: 1;
+  box-shadow: 2px 2px 0 rgba(20, 46, 69, 0.26);
+}
+
+.st-redraw .st-step-aside {
+  margin-left: auto;
+  color: #486070;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* 外边步骤标题已写明「外观与绘图设置」，隐藏 atelier 面板内的重复标题，避免双标题争抢；来源/LoRA/词长芯片保留 */
+.st-redraw .st-step .at-head .at-title {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .at-spin {
     animation: none;
@@ -961,3 +1008,48 @@
     transition: none;
   }
 }
+
+/* 032 · 画册海青三栏（移植自已通过样板 album.css） */
+.st-app{--sea:#056f73;--ink:#19374a;--rule:#c8d6d4;--wash:#e0f1ed;--paper:#fffcf3}
+.st-app .st-panel{background:var(--paper);border:1px solid #f9f7eb;border-radius:12px;box-shadow:0 6px 16px #1326394d;overflow:hidden}
+.st-app .st-panel::before,.st-app .st-panel::after,.st-app .st-stage::before,.st-app .st-char::before,.st-app .st-stage-no,.st-app .st-pick.is-on:after{display:none!important}
+.st-app .st-main :is(button,.btn,.at-panel,.st-paint,.at-fold,.at-ai-row,.st-stage,.st-art-frame,.st-char-face,.at-status,.at-chip,.st-target,.st-target-face,.st-unlock-tag,.st-page,select,input,textarea,.st-tab-count,.st-restore-btn,.st-cat-tab b){box-shadow:none!important;border:1px solid var(--rule);border-radius:6px;background:#fffefa;color:var(--ink);transform:none!important;text-shadow:none}
+.st-app .st-main :is(button,button span,button strong,.st-roster-head h3,.st-gal-head h2,.st-page){font-style:normal;transform:none!important}
+.st-app .st-main :is(.st-target,.st-char,.at-panel,.st-page,.st-paint,.st-stage,.st-cat-tab b,.st-tab-count,.at-ai-row){border-color:transparent;background:transparent}
+.st-app .st-main .st-char{height:81px;border-radius:7px;padding:6px 10px;gap:13px}
+.st-app .st-char-face{height:63px;width:63px;flex-basis:63px}
+.st-app .st-main .st-char.is-sel,.st-app .st-main .st-pick.is-on,.st-app .st-main .st-mode-tab.is-on{background:var(--wash);border-color:var(--sea);color:var(--sea)}
+.st-app .st-main .st-char.is-sel .st-sel-check{color:var(--sea)}
+.st-app .st-main :is(.st-cat-tab.is-on,.st-gen-btn,.st-step-no){background:var(--sea);color:white;border-color:var(--sea)}
+.st-app .st-main .st-cat-tab.is-on b{color:white}
+.st-app .st-main .st-dtab{border:0;border-bottom:3px solid var(--rule);background:transparent;border-radius:0;color:#58707a}
+.st-app .st-main .st-dtab.is-on{border-color:var(--sea);color:var(--sea)}
+.st-app .st-main :is(.st-head-import,.st-batch-all,.at-ai-btn,.at-save-btn,.st-batch-btn,.st-restore-btn){color:var(--sea);background:#f6fbf9;border-color:#a6c7c2}
+.st-app .st-roster-head{align-items:center;gap:3px;margin-bottom:14px}
+.st-app .st-roster-head h3{font-size:23px;white-space:nowrap}
+.st-app .st-roster-side{gap:7px}.st-app .st-main .st-batch-all{padding:0 6px;gap:3px;font-size:13px;height:34px}
+.st-app .st-roster-count{font-size:14px;color:#526b72}
+.st-app .st-main .st-art-frame{background:#f4ead6;border:none}
+.st-app .st-main .st-paint{padding:10px 12px;background:#eef4f1}
+.st-app .st-main .st-paint-local,.st-app .st-main .at-chip,.st-app .st-main .at-status{background:transparent;color:#405e68;border:0;padding-left:0}
+.st-app .st-main .st-step-head{background:none;border:0;padding:9px 0 5px;margin:0 0 7px;font-size:22px;-webkit-text-stroke:0}
+.st-app .st-main .st-step-no{transform:none;border-radius:50%;width:28px;height:28px;font-size:16px;box-shadow:none}
+.st-app .st-main .at-panel{padding:0}.st-app .at-head{gap:14px}
+.st-app .st-main .at-ai-row{padding:0;display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.st-app .at-ai-row .at-ai-note{flex:0 0 100%;font-size:14px;line-height:1.5;color:#445e67}
+.st-app .st-main .at-ai-btn{font-size:15px;min-height:36px}
+.st-app .st-main .at-fold summary{background:#edf4f1;color:var(--ink);border:0}
+.st-app .st-main .st-gen-row{position:sticky;bottom:0;z-index:5;background:var(--paper);padding:10px 0 6px;border-top:1px solid var(--rule)}
+.st-app .st-main .st-gen-btn{font-size:17px}
+.st-app .st-main .st-batch-btn{font-size:14px}
+.st-app .st-main :is(.st-pick small,.st-char-meta,.st-step-aside,.st-roster-foot){color:#536a74}
+.st-app .st-main .st-mode-tab.is-locked{background:#f5f4ef;color:#68777c}
+.st-app .st-main .st-dtabs{background:transparent;border:0}
+.st-app .st-head :is(.btn,.st-hostchip){box-shadow:none;border:0;border-radius:7px}
+.st-app .st-head .st-head-import{background:#e0f1ed;color:#07565c}
+.st-app .st-main button:hover{border-color:var(--sea)}
+/* 032 · 生成栏迁至 .st-desk 底部固定可见（alb4.part 覆盖） */
+.st-app .st-main .st-gen-row{position:static;flex:none;margin:0;padding:10px 16px;background:#fffcf3}
+.st-app .st-main .st-gen-row[hidden]{display:none}
+.st-app .st-main .st-panel .st-dtab{border:0;border-bottom:3px solid var(--rule);background:transparent;border-radius:0;color:#58707a}
+.st-app .st-main .st-panel .st-dtab.is-on{border-color:var(--sea);color:var(--sea)}

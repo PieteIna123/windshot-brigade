@@ -237,7 +237,9 @@
       volume: PROFILE_VOLUME,
       speed: 1,
       shake: true,
+      cutin: true,
       pixelArt: 'art',
+      portraitFit: 'cover',
       unlocked: [],
       custom: [],
       edits: [],
@@ -391,7 +393,7 @@
   function fallbackCleanExtras(value) {
     const out = {};
     if (!isPlainObject(value)) return out;
-    const keys = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel'];
+    const keys = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel', 'cutin'];
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i];
       if (typeof value[key] === 'string') out[key] = value[key].trim().slice(0, 600);
@@ -465,7 +467,8 @@
       if (Object.prototype.hasOwnProperty.call(raw, 'pixel')) entry.pixel = cleanMediaUrl(raw.pixel);
       entry.d75 = cleanMediaUrl(raw.d75);
       entry.d25 = cleanMediaUrl(raw.d25);
-      entry.ko = cleanMediaUrl(raw.ko);
+      entry.cutin = cleanMediaUrl(raw.cutin);
+        entry.ko = cleanMediaUrl(raw.ko);
       if (raw.foe === true) {
         entry.foe = true;
         entry.boss = raw.boss === true;
@@ -493,7 +496,8 @@
         pixel: cleanMediaUrl(raw.pixel),
         d75: cleanMediaUrl(raw.d75),
         d25: cleanMediaUrl(raw.d25),
-        ko: cleanMediaUrl(raw.ko)
+        cutin: cleanMediaUrl(raw.cutin),
+          ko: cleanMediaUrl(raw.ko)
       });
     }
     return out;
@@ -531,6 +535,19 @@
     }
   }
 
+  const PORTRAIT_FIT_HINTS = {
+    cover: '等比放大居中：现有 768×1152 立绘等比铺满右栏再居中，左右各裁掉约 64px（牺牲图片完整性）；出图稳定、不增加显存。',
+    tall: '细长画幅：按右栏比例生成 768×1856 的整张立绘、不裁切；像素量约为 768×1152 的 1.6 倍，更吃显存、较慢或可能不稳（牺牲出图稳定性）。'
+  };
+
+  function normalizePortraitFit(value) {
+    return value === 'tall' ? 'tall' : 'cover';
+  }
+
+  function portraitFitHintText(fit) {
+    return PORTRAIT_FIT_HINTS[normalizePortraitFit(fit)];
+  }
+
   function normalizeProfile(raw) {
     const base = defaultProfile();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
@@ -539,8 +556,10 @@
     const out = {
       volume: Math.round(clampNumber(src.volume, 0, 1, base.volume) * 100) / 100,
       speed: normalizeSpeed(src.speed),
+      cutin: src.cutin !== false,
       shake: typeof src.shake === 'boolean' ? src.shake : true,
       pixelArt: normalizePixelArt(src.pixelArt),
+      portraitFit: normalizePortraitFit(src.portraitFit),
       unlocked: normalizeNameList(src.unlocked),
       custom: normalizeCustomList(src.custom),
       edits: normalizeEditList(src.edits),
@@ -615,12 +634,13 @@
 
   function portraitModeKey(mode) {
     const raw = stringValue(mode).trim().toLowerCase();
-    if (raw === 'face' || raw === 'pixel') return raw;
+    if (raw === 'face' || raw === 'pixel' || raw === 'cutin') return raw;
     return WEAR_MODES.indexOf(raw) >= 0 ? raw : 'normal';
   }
 
   function portraitAltText(name, kind) {
     const label = kind === 'face' ? '头像' :
+      kind === 'cutin' ? '奥义特写' :
       kind === 'pixel' ? '像素立绘' :
       kind === 'damage' ? '战损立绘' :
       kind === 'd75' ? '轻伤立绘' :
@@ -657,6 +677,7 @@
     if (wanted === 'pixel') {
       if (edit) add(edit.pixel, 'pixel');
       if (custom) add(custom.pixel, 'pixel');
+      add('art/pixel-' + look + '.webp', 'pixel');
       if (edit) add(edit.normal, 'normal');
       if (custom) add(custom.normal, 'normal');
       add('art/p' + look + '.webp', 'normal');
@@ -670,18 +691,28 @@
       };
     }
 
-    const startLevel = WEAR_MODES.indexOf(wanted);
+    if (wanted === 'cutin') {
+      if (edit) add(edit.cutin, 'cutin');
+      if (custom) add(custom.cutin, 'cutin');
+      add('art/cutin-' + look + '.webp', 'cutin');
+    }
+    const builtinByMode = {
+      normal: ['art/p' + look + '.webp', 'art/a' + look + '.webp'],
+      d75: ['art/d75-' + look + '.webp'],
+      damage: ['art/d' + look + '.webp'],
+      d25: ['art/d25-' + look + '.webp'],
+      ko: ['art/ko-' + look + '.webp']
+    };
+    const startLevel = wanted === 'cutin' ? 0 : WEAR_MODES.indexOf(wanted);
     for (let level = startLevel; level >= 0; level--) {
       const key = WEAR_MODES[level];
       if (edit) add(edit[key], key);
       if (custom) add(custom[key], key);
     }
     for (let level = startLevel; level >= 0; level--) {
-      if (level === 2) add('art/d' + look + '.webp', 'damage');
-      if (level === 0) {
-        add('art/p' + look + '.webp', 'normal');
-        add('art/a' + look + '.webp', 'normal');
-      }
+      const list2 = builtinByMode[WEAR_MODES[level]];
+      if (!list2) continue;
+      for (let i = 0; i < list2.length; i++) add(list2[i], WEAR_MODES[level]);
     }
     if (!list.length) add('art/a' + look + '.webp', 'normal');
     return {
@@ -1201,8 +1232,10 @@
     const p = a.profile;
     const pct = Math.round(clampNumber(p.volume, 0, 1, PROFILE_VOLUME) * 100);
     const speed = normalizeSpeed(p.speed);
+    const cutin = p.cutin !== false;
     const shake = !!p.shake;
     const pixelArt = normalizePixelArt(p.pixelArt);
+    const portraitFit = normalizePortraitFit(p.portraitFit);
     const status = hostStatusText();
     const volumeIcon = p.volume > 0.001 ? 'volume' : 'mute';
     const muteLabel = p.volume > 0.001 ? '静音' : '取消静音';
@@ -1255,6 +1288,17 @@
       '<span class="shell-toggle-text" data-shake-text>' + (shake ? '已开启' : '已关闭') + '</span>' +
       '</button>' +
       '</div>' +
+      '<div class="shell-setting-row shell-setting-inline">' +
+      '<div class="shell-setting-head">' +
+      '<span class="shell-setting-title">' + icon('fire', 22) + '<span>奥义特写</span></span>' +
+      '<span class="shell-setting-note">每人每战一次，职业弹搭配技能或蓄力达到 70</span>' +
+      '</div>' +
+      '<button type="button" class="shell-toggle' + (cutin ? ' is-on' : '') + '" data-cutin role="switch" aria-checked="' +
+      (cutin ? 'true' : 'false') + '" aria-label="奥义特写">' +
+      '<span class="shell-toggle-knob" aria-hidden="true"></span>' +
+      '<span class="shell-toggle-text" data-cutin-text>' + (cutin ? '已开启' : '已关闭') + '</span>' +
+      '</button>' +
+      '</div>' +
       '<div class="shell-setting-row">' +
       '<div class="shell-setting-head">' +
       '<span class="shell-setting-title">' + icon('star', 22) + '<span>像素小人画质</span></span>' +
@@ -1266,6 +1310,18 @@
       '<button type="button" class="shell-seg' + (pixelArt === 'classic' ? ' is-active' : '') + '" data-pixelart="classic" aria-pressed="' +
       (pixelArt === 'classic' ? 'true' : 'false') + '">经典压缩</button>' +
       '</div>' +
+      '</div>' +
+      '<div class="shell-setting-row" data-role="portraitfit-row">' +
+      '<div class="shell-setting-head">' +
+      '<span class="shell-setting-title">' + icon('wings', 22) + '<span>战斗立绘画幅</span></span>' +
+      '</div>' +
+      '<div class="shell-seg-group shell-seg-2" role="group" aria-label="战斗立绘画幅">' +
+      '<button type="button" class="shell-seg' + (portraitFit === 'cover' ? ' is-active' : '') + '" data-portraitfit="cover" aria-pressed="' +
+      (portraitFit === 'cover' ? 'true' : 'false') + '">等比放大居中</button>' +
+      '<button type="button" class="shell-seg' + (portraitFit === 'tall' ? ' is-active' : '') + '" data-portraitfit="tall" aria-pressed="' +
+      (portraitFit === 'tall' ? 'true' : 'false') + '">细长画幅</button>' +
+      '</div>' +
+      '<p class="shell-setting-note shell-portraitfit-note" data-role="portraitfit-hint">' + esc(portraitFitHintText(portraitFit)) + '</p>' +
       '</div>';
   }
 
@@ -1308,6 +1364,9 @@
     const shakeText = bodyEl.querySelector('[data-shake-text]');
     const keysBtn = bodyEl.querySelector('[data-open-keys]');
     const artBtns = Array.prototype.slice.call(bodyEl.querySelectorAll('[data-pixelart]'));
+    const fitBtns = Array.prototype.slice.call(bodyEl.querySelectorAll('[data-portraitfit]'));
+    const fitHint = bodyEl.querySelector('[data-role="portraitfit-hint"]');
+    let fitVramNote = '';
 
     function syncVolumeUi() {
       const pct = Math.round(clampNumber(a.profile.volume, 0, 1, PROFILE_VOLUME) * 100);
@@ -1368,6 +1427,20 @@
       });
     }
 
+    const cutin = bodyEl.querySelector('[data-cutin]');
+    const cutinText = bodyEl.querySelector('[data-cutin-text]');
+    if (cutin) {
+      cutin.addEventListener('click', function () {
+        a.profile.cutin = !a.profile.cutin;
+        cutin.classList.toggle('is-on', a.profile.cutin);
+        cutin.setAttribute('aria-checked', String(a.profile.cutin));
+        cutinText.textContent = a.profile.cutin ? '已开启' : '已关闭';
+        a.audio('switch');
+        try { a.save(); } catch (err) { /* 忽略 */ }
+        refreshChrome();
+      });
+    }
+
     if (keysBtn) {
       keysBtn.addEventListener('click', function (ev) {
         if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
@@ -1398,6 +1471,74 @@
         refreshChrome();
       });
     });
+
+    function syncFitUi() {
+      const cur = normalizePortraitFit(a.profile.portraitFit);
+      for (let i = 0; i < fitBtns.length; i++) {
+        const btn = fitBtns[i];
+        const on = btn.getAttribute('data-portraitfit') === cur;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      if (fitHint) fitHint.textContent = portraitFitHintText(cur) + (fitVramNote ? ' ' + fitVramNote : '');
+    }
+
+    fitBtns.forEach(function (btn) {
+      btn.addEventListener('click', async function (ev) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        const next = btn.getAttribute('data-portraitfit') === 'tall' ? 'tall' : 'cover';
+        if (normalizePortraitFit(a.profile.portraitFit) === next) return;
+        // 切到细长画幅前先告知代价与重绘要求：确认才写入，取消保持原档。
+        if (next === 'tall') {
+          let agreed = false;
+          try {
+            agreed = await a.confirm(
+              '切换到细长画幅？',
+              '细长画幅会把之后新绘制的站姿立绘改成 768×1856。它更贴合右栏比例，但像素约为原来的 1.6 倍：生成更慢、更占显存，出图稳定性也会下降，画面出现异常的可能性更高。\n\n' +
+              '已有立绘不会自动重新绘制：存档里现有的立绘保持原样，在战斗中仍按「等比放大居中」显示。\n\n' +
+              '切换到细长画幅后，你需要自己到画室重新绘制：如果战斗中的立绘显示不正常或你不满意，也请到画室重新绘制，新图才会按细长画幅显示。\n\n' +
+              '确定切换到细长画幅吗？',
+              '仍要切换'
+            );
+          } catch (err) {
+            agreed = false;
+          }
+          if (!agreed) return;
+        }
+        if (normalizePortraitFit(a.profile.portraitFit) === next) { syncFitUi(); return; }
+        a.profile.portraitFit = next;
+        syncFitUi();
+        a.audio('switch');
+        try { a.save(); } catch (err) { /* 忽略 */ }
+        refreshChrome();
+      });
+    });
+
+    syncFitUi();
+    (function loadFitVram() {
+      const host = W.Host;
+      if (!host || typeof host.gpuInfo !== 'function') return;
+      let pending;
+      try { pending = host.gpuInfo(); } catch (err) { return; }
+      if (!pending || typeof pending.then !== 'function') return;
+      pending.then(function (info) {
+        if (!fitHint || !fitHint.isConnected) return;
+        if (!info || info.ok !== true) {
+          fitVramNote = '未读到显存，默认推荐「等比放大居中」。';
+        } else if (info.vramTotal > 0) {
+          const gb = Math.round(info.vramTotal / 1024 / 1024 / 1024);
+          fitVramNote = gb >= 12 ? ('检测到显存约 ' + gb + ' GB：可以尝试细长画幅。') : ('检测到显存约 ' + gb + ' GB：推荐等比放大居中。');
+        } else {
+          fitVramNote = '未读到显存容量，默认推荐「等比放大居中」。';
+        }
+        syncFitUi();
+      }, function () {
+        if (!fitHint || !fitHint.isConnected) return;
+        fitVramNote = '未读到显存信息，默认推荐「等比放大居中」。';
+        syncFitUi();
+      });
+    })();
 
     syncVolumeUi();
     syncSpeedUi(segs);

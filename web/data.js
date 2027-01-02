@@ -9,21 +9,35 @@
     gun: {
       name: '风铳手',
       ammo: '分裂弹',
+      ammoDesc: '一炮分成三发，平分伤害。每发都能炸出完整弹坑。',
       desc: '三弹齐发，平分伤害，各炸一个完整弹坑',
       color: '#e56b4a'
     },
     guard: {
       name: '重装卫',
       ammo: '重装护卫弹',
+      ammoDesc: '命中队友后，替其承受下一次直击。无法代挡爆炸伤害，不会治疗或炸坑。',
       desc: '命中队友，替其承受下次直击。自身减伤 12%',
       color: '#4d8fd6'
     },
     medic: {
       name: '疗愈师',
       ammo: '辅助治疗弹',
+      ammoDesc: '瞄准队友治疗，轻抛到脚边可自疗。优先治疗直击目标，否则选范围内最近的有效目标。',
       desc: '可治疗队友，也可打脚边自疗；治疗量提高 25%',
       color: '#3fb984'
     }
+  };
+
+  // 战斗和整备共用装填说明。切换费用由所在界面给出。
+  D.ammoInfo = function (jobKey, loaded) {
+    const job = jobKey && jobs[jobKey];
+    const special = !!job && Number(loaded) === 1;
+    return {
+      name: special ? job.ammo : '普通弹',
+      desc: special ? job.ammoDesc || job.desc : '单发攻击，直击敌人并在落点爆炸、炸坑。直击目标不会再受同一次爆炸伤害。',
+      next: job ? (special ? '普通弹' : job.ammo) : ''
+    };
   };
 
   const skills = {
@@ -223,14 +237,20 @@
 
   const items = {
     oil: {
+      action: 'Digit4',
+      cost: 20, effects: { oil: 0.5 },
       name: '枪油',
       desc: '投弹前消耗1份和20体力，使自身下一炮伤害+50%，仅下一炮生效。'
     },
     boots: {
+      action: 'Digit5',
+      cost: 0, effects: { restore: 45 },
       name: '飞靴',
       desc: '使用消耗1份和0体力，立刻为自身恢复45体力，可超过体力上限。'
     },
     fan: {
+      action: 'Digit6',
+      cost: 10, effects: { calm: 1 },
       name: '折风扇',
       desc: '使用消耗1份和10体力，使当前风归零，持续至本次投弹结束。'
     },

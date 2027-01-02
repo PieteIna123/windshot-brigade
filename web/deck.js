@@ -259,9 +259,10 @@
         skillSlots += skillSlotHtml(env, i, s, skills[s]);
       }
 
+      const ammoInfo = W.D.ammoInfo(jobKey, ammo);
       const ammoBtn = '<button type="button" class="deck-mini deck-ammo-btn' + (ammo === 1 ? ' is-jobammo' : '') + '" data-act="ammo" data-i="' + i + '"'
         + (hasJob ? '' : ' disabled')
-        + ' title="' + esc(hasJob ? '当前弹药：' + ammoText + '。点击切换普通弹与职业弹' : '装备职业卡后才能切换弹药') + '"'
+        + ' data-tip-name="' + esc(ammoText) + '" data-tip="' + esc(ammoInfo.desc + (hasJob ? ' 整备时可免费切换为' + ammoInfo.next + '。' : ' 装备职业卡后才能切换弹药。')) + '"'
         + ' aria-label="' + esc(hasJob ? '当前弹药：' + ammoText + '，点击切弹' : '当前弹药：' + ammoText + '，装备职业卡后才能切换弹药') + '">'
         + '<span class="deck-ammo-txt">' + esc(ammoText) + '</span>' + icon('swap', 15) + '<em>切弹</em></button>';
 
@@ -518,7 +519,7 @@
         ? '<button type="button" class="deck-redeem-btn" data-act="redeem" title="' + esc('消耗1张' + it.name + '：本轮实发上限+3、余额+3，可留至以后') + '">'
           + icon('gold', 14) + '<span>用券</span></button>'
         : '';
-      return '<article class="deck-item-card deck-item-item type-item' + (it.voucher ? ' is-voucher' : '') + '" title="' + esc(tip) + '">'
+      return '<article class="deck-item-card deck-item-item type-item' + (it.voucher ? ' is-voucher' : '') + '" tabindex="0" data-tip="' + esc(tip) + '">'
         + '<span class="deck-card-ic">' + icon(env.itemIconKey(it.key), 20) + '</span>'
         + '<div class="deck-card-main">'
           + '<div class="deck-item-head">'

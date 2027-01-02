@@ -678,6 +678,16 @@ body {
   gap: 10px;
 }
 
+.shell-seg-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.shell-portraitfit-note {
+  margin: 8px 0 0;
+  line-height: 1.5;
+  text-align: left;
+}
+
 .shell-seg {
   height: 48px;
   min-width: 0;

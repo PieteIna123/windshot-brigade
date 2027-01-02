@@ -1,0 +1,1047 @@
+/* 右侧整备面板 */
+.camp-right {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, rgba(255, 250, 235, 0.975) 0%, rgba(255, 244, 218, 0.95) 100%);
+  border: 3px solid var(--camp-ink);
+  border-radius: 6px 16px 6px 16px;
+  box-shadow: 5px 6px 0 rgba(20, 46, 69, 0.38);
+  overflow: hidden;
+}
+
+.camp-right-head {
+  flex: 0 0 54px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  background: linear-gradient(180deg, #1a4967 0%, #11344e 100%);
+  border-bottom: 3px solid var(--camp-ink);
+  box-shadow: inset 0 2px 0 rgba(111, 234, 212, 0.28);
+}
+
+.camp-tabs {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.camp-tab {
+  position: relative;
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 2px solid #0b2336;
+  border-radius: 8px 8px 3px 3px;
+  background: #fff2cf;
+  color: var(--camp-ink);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(4, 18, 30, 0.55);
+  transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.1s ease;
+  cursor: pointer;
+}
+
+.camp-tab:hover {
+  background: #fffdf2;
+  transform: translateY(-2px);
+}
+
+.camp-tab.is-on {
+  background: linear-gradient(180deg, #ffd75e 0%, #ffb52e 100%);
+  color: var(--camp-ink);
+  box-shadow: 0 3px 0 #9a5d00, inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  transform: translateY(-1px);
+}
+
+.camp-right-head button:focus-visible {
+  outline-color: var(--camp-mint);
+}
+
+.camp-head-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.camp-refresh {
+  height: 40px;
+  padding: 0 7px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 2px solid #0b2336;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #ffd75e 0%, #ffb52e 100%);
+  color: var(--camp-ink);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 #8e5600;
+  transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.1s ease;
+  cursor: pointer;
+}
+
+.camp-refresh:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.camp-refresh:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8e5600;
+}
+
+.camp-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 4px;
+  border: 2px solid var(--camp-ink);
+  border-radius: 5px;
+  background: #fffdf2;
+  color: var(--camp-ink);
+  font-family: "Microsoft YaHei UI", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 2px 0 rgba(20, 46, 69, 0.45);
+}
+
+.camp-merge-btn {
+  height: 40px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 2px solid #0b2336;
+  border-radius: 7px;
+  background: #e7fff7;
+  color: var(--camp-ink);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 #0b4f55, inset 0 0 0 1px rgba(3, 126, 133, 0.22);
+  transition: transform 0.1s ease, background 0.12s ease, box-shadow 0.1s ease;
+  cursor: pointer;
+}
+
+.camp-merge-btn:hover {
+  background: #c8fff0;
+  transform: translateY(-1px);
+}
+
+.camp-merge-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0b4f55;
+}
+
+.camp-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.camp-content.is-enter {
+  animation: campContentIn 0.18s ease-out;
+}
+
+.camp-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #c58b39 rgba(20, 46, 69, 0.08);
+}
+
+.camp-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.camp-scroll::-webkit-scrollbar-track {
+  background: rgba(20, 46, 69, 0.07);
+  border-radius: 4px;
+}
+
+.camp-scroll::-webkit-scrollbar-thumb {
+  background: #c58b39;
+  border: 2px solid #fff3d5;
+  border-radius: 5px;
+}
+
+/* 交易摊位 */
+.camp-shop {
+  height: 100%;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.camp-shop.is-restock {
+  animation: campRestock 0.28s ease-out;
+}
+
+.camp-shop-label {
+  flex: 0 0 22px;
+  height: 22px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.camp-shop-label > svg {
+  flex: 0 0 auto;
+  color: var(--camp-coral);
+}
+
+.camp-shop-label > span {
+  flex: 0 0 auto;
+}
+
+.camp-shop-label > em {
+  min-width: 0;
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(20, 46, 69, 0.62);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-job-row {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  min-height: 138px;
+}
+
+.camp-job-card {
+  flex: 1 1 200px;
+  height: 138px;
+  min-width: 0;
+}
+
+.camp-good-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 8px;
+  align-content: start;
+}
+
+.camp-mini-card {
+  height: 130px;
+  min-width: 0;
+}
+
+.camp-ticket {
+  position: relative;
+  display: block;
+  padding: 2px;
+  background: var(--camp-ink);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  filter: drop-shadow(0 3px 0 rgba(20, 46, 69, 0.3));
+  text-align: left;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.camp-ticket:hover {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 5px 0 rgba(20, 46, 69, 0.32));
+}
+
+.camp-ticket.is-shiny {
+  filter: drop-shadow(0 3px 0 rgba(20, 46, 69, 0.3)) drop-shadow(0 0 7px rgba(255, 191, 57, 0.6));
+}
+
+.camp-ticket.is-shiny.s4 {
+  filter: drop-shadow(0 3px 0 rgba(20, 46, 69, 0.3)) drop-shadow(0 0 8px rgba(135, 72, 204, 0.55));
+}
+
+.camp-ticket.is-shiny.s5 {
+  filter: drop-shadow(0 3px 0 rgba(20, 46, 69, 0.3)) drop-shadow(0 0 11px rgba(255, 170, 0, 0.85));
+}
+
+.camp-ticket-in {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: linear-gradient(165deg, #fffef8 0%, #fff8e2 100%);
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+  overflow: hidden;
+}
+
+.camp-job-card .camp-ticket-in {
+  padding: 5px 7px;
+  gap: 2px;
+}
+
+.camp-mini-card .camp-ticket-in {
+  padding: 5px 8px;
+  gap: 2px;
+}
+
+.camp-card-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 5px;
+  z-index: 2;
+  background: var(--camp-job, #037e85);
+  pointer-events: none;
+}
+
+.camp-ticket.is-shiny .camp-ticket-in::after {
+  content: "";
+  position: absolute;
+  top: -25%;
+  left: -75%;
+  width: 34%;
+  height: 150%;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 248, 205, 0.9), rgba(255, 255, 255, 0));
+  transform: rotate(22deg);
+  animation: campShine 2.8s ease-in-out infinite;
+}
+
+.camp-ticket.is-shiny.s5 .camp-ticket-in::after {
+  width: 42%;
+  animation-duration: 2.15s;
+}
+
+.camp-ticket.is-sold .camp-ticket-in {
+  background: linear-gradient(165deg, #f3eee2 0%, #e6decc 100%);
+  filter: saturate(0.55);
+}
+
+.camp-good-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  background: none;
+  color: var(--camp-ink);
+  text-align: left;
+  overflow: hidden;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.camp-good-body:focus-visible {
+  outline: 3px solid var(--camp-teal);
+  outline-offset: 0;
+}
+
+.camp-good-top {
+  flex: 0 0 auto;
+  min-height: 36px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.camp-job-card .camp-good-top {
+  min-height: 32px;
+  gap: 5px;
+}
+
+.camp-mini-card .camp-good-top {
+  min-height: 34px;
+  gap: 5px;
+}
+
+.camp-mini-card .camp-good-titlewrap {
+  gap: 0;
+  line-height: 1;
+}
+
+.camp-mini-card .camp-good-name {
+  line-height: 19px;
+}
+
+.camp-mini-card .camp-good-sub {
+  height: 16px;
+  line-height: 16px;
+}
+
+.camp-stamp {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--camp-ink);
+  border-radius: 8px 3px 8px 3px;
+  background: var(--camp-job, #037e85);
+  color: var(--camp-job-ink, #fffdf2);
+  box-shadow: 1px 2px 0 rgba(20, 46, 69, 0.28);
+  overflow: hidden;
+}
+
+.camp-stamp.big {
+  flex-basis: 46px;
+  width: 46px;
+  height: 46px;
+  border-width: 3px;
+  border-radius: 10px 4px 10px 4px;
+}
+
+.camp-job-card .camp-stamp {
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px 3px 7px 3px;
+}
+
+.camp-mini-card .camp-stamp {
+  flex-basis: 34px;
+  width: 34px;
+  height: 34px;
+}
+
+.camp-stamp.type-relic {
+  color: var(--camp-ink);
+}
+
+.camp-good-titlewrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  line-height: 1.12;
+}
+
+.camp-good-name {
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.14;
+  color: var(--camp-ink);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-job-card .camp-good-name {
+  min-width: 3em;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: 0.1px;
+}
+
+.camp-good:hover .camp-good-name {
+  color: #0a5e69;
+}
+
+.camp-good-sub {
+  height: 18px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+  color: rgba(20, 46, 69, 0.64);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-good-right {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 22px;
+}
+
+.camp-good-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.camp-good-stars .camp-star-chip {
+  height: 21px;
+  border-width: 1.5px;
+  padding: 0 4px;
+}
+
+.camp-good-right .camp-good-star {
+  min-width: 34px;
+  height: 24px;
+  padding: 0 5px;
+  justify-content: center;
+  border-width: 2px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.camp-good-right .camp-good-star b {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.camp-good-right .camp-warn-tag {
+  flex: 0 0 auto;
+  margin-right: 0;
+}
+
+.camp-good-effect {
+  flex: 1;
+  min-height: 0;
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: rgba(20, 46, 69, 0.86);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-all;
+}
+
+.camp-mini-card .camp-good-effect {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.camp-job-card .camp-good-effect {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 700;
+  word-break: normal;
+  -webkit-line-clamp: unset;
+}
+
+.camp-card-brief {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+.camp-card-brief.is-fallback {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.22;
+}
+
+.camp-brief-line {
+  display: block;
+  width: 100%;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: rgba(20, 46, 69, 0.86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-brief-line.camp-brief-main {
+  font-weight: 900;
+  color: var(--camp-ink);
+}
+
+.camp-effect-trait {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+
+.camp-effect-trait .camp-trait-num {
+  display: block;
+  font-size: 20px;
+  line-height: 1.12;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.camp-effect-trait .camp-trait-brief {
+  display: block;
+  font-style: normal;
+  font-size: 15px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: rgba(20, 46, 69, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-small-brief {
+  width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--camp-ink);
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+.camp-trait-num {
+  font-weight: 900;
+  color: var(--sc, var(--camp-ink));
+  white-space: nowrap;
+}
+
+.camp-warn-tag {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 4px;
+  border: 1.5px solid #9f2a21;
+  border-radius: 3px;
+  background: #ffe1db;
+  color: #9f2a21;
+  font-size: 15px;
+  line-height: 1.15;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.camp-good-foot {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 36px;
+  height: 36px;
+  margin-top: 1px;
+  padding-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  border-top: 2px dashed rgba(20, 46, 69, 0.25);
+}
+
+.camp-mini-card .camp-good-foot {
+  flex-basis: 34px;
+  height: 34px;
+}
+
+.camp-gift {
+  min-width: 0;
+  max-width: calc(100% - 62px);
+  height: 26px;
+  padding: 0 4px 0 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1.5px solid var(--camp-teal);
+  border-radius: 4px;
+  background: #e6fbf4;
+  color: var(--camp-ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.camp-gift-tag {
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: var(--camp-teal);
+  color: #fffdf2;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.camp-gift > svg {
+  flex: 0 0 auto;
+  color: var(--camp-teal);
+}
+
+.camp-gift-star {
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  color: #8a5200;
+  white-space: nowrap;
+}
+
+.camp-gift-name {
+  min-width: 0;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-gift-none {
+  padding-left: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(20, 46, 69, 0.46);
+  white-space: nowrap;
+}
+
+.camp-price {
+  flex: 0 0 auto;
+  min-width: 56px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px solid var(--camp-ink);
+  border-radius: 6px 2px 6px 2px;
+  background: linear-gradient(180deg, #ffd95e 0%, #ffb52e 100%);
+  color: var(--camp-ink);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #925a00;
+  transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.1s ease;
+  cursor: pointer;
+}
+
+.camp-job-card .camp-price {
+  min-width: 54px;
+  padding: 0 6px;
+  gap: 3px;
+  font-size: 17px;
+}
+
+.camp-mini-card .camp-price {
+  height: 30px;
+  font-size: 17px;
+}
+
+.camp-price:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.camp-price:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #925a00;
+}
+
+.camp-price.is-poor {
+  background: repeating-linear-gradient(135deg, #f2dbbd 0 6px, #e7c9a1 6px 12px);
+  border-color: #7a4a34;
+  color: #7a4a34;
+  box-shadow: 0 2px 0 rgba(122, 74, 52, 0.45);
+}
+
+.camp-price.is-sold {
+  background: #ddd4c2;
+  border-color: #766c5d;
+  color: #766c5d;
+  box-shadow: none;
+  cursor: default;
+}
+
+.camp-price:disabled {
+  opacity: 1;
+}
+
+.camp-sold-stamp {
+  position: absolute;
+  right: 12px;
+  top: 42px;
+  z-index: 5;
+  padding: 2px 9px;
+  border: 3px solid var(--camp-red);
+  border-radius: 5px;
+  background: rgba(255, 253, 242, 0.9);
+  color: var(--camp-red);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  transform: rotate(-10deg);
+  pointer-events: none;
+  box-shadow: 2px 2px 0 rgba(20, 46, 69, 0.18);
+}
+
+.camp-empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 250px;
+  padding: 28px 24px;
+  text-align: center;
+}
+
+.camp-shop-empty {
+  min-height: 100%;
+  padding: 56px 28px;
+}
+
+.camp-empty-ic {
+  flex: 0 0 auto;
+  width: 78px;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--camp-ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #fff6cf, #ffcf65);
+  color: var(--camp-ink);
+  box-shadow: 3px 4px 0 rgba(20, 46, 69, 0.26);
+}
+
+.camp-shop-empty .camp-empty-ic {
+  background: radial-gradient(circle at 36% 28%, #e9fff9, #9fead9);
+}
+
+.camp-empty-box h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--camp-ink);
+}
+
+.camp-empty-box p {
+  max-width: 580px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  font-weight: 600;
+  color: rgba(20, 46, 69, 0.78);
+}
+
+.camp-empty-box strong {
+  font-weight: 900;
+  color: var(--camp-ink);
+}
+
+/* 底栏 */
+.camp-foot {
+  flex: 0 0 70px;
+  height: 70px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(180deg, #173f5c 0%, #0e2d45 100%);
+  border-top: 3px solid var(--camp-ink);
+  color: var(--camp-cream);
+  box-shadow: inset 0 2px 0 rgba(111, 234, 212, 0.2);
+}
+
+.camp-foot.is-fail {
+  background: linear-gradient(180deg, #4f2833 0%, #261c2b 100%);
+}
+
+.camp-foot.is-bosswin {
+  background: linear-gradient(180deg, #5c3e15 0%, #2e2414 100%);
+}
+
+.camp-foot-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.camp-foot-info.is-toasting {
+  justify-content: center;
+}
+
+.camp-foot-toast {
+  display: -webkit-box;
+  min-width: 0;
+  max-height: 48px;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #fff3c7;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  pointer-events: none;
+  animation: campFootToastIn 0.14s ease-out;
+}
+
+.camp-foot-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 25px;
+  color: #ffe08a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-foot-title > svg {
+  flex: 0 0 auto;
+  color: var(--camp-gold);
+}
+
+.camp-foot-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-foot-sub {
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 600;
+  color: #e7f2f1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-foot.is-fail .camp-foot-title {
+  color: #ffb3a7;
+}
+
+.camp-foot.is-fail .camp-foot-title > svg {
+  color: #ff8d79;
+}
+
+.camp-foot.is-win .camp-foot-title {
+  color: #a9ffe7;
+}
+
+.camp-foot.is-plan .camp-foot-title {
+  color: #fff3c7;
+}
+
+.camp-foot-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.camp-screen .camp-foot-btn {
+  height: 48px;
+  min-width: 142px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 3px solid var(--camp-ink);
+  border-radius: 9px 3px 9px 3px;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 rgba(4, 16, 28, 0.55);
+  transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.1s ease;
+  cursor: pointer;
+}
+
+.camp-screen .camp-next {
+  background: linear-gradient(180deg, #ffda60 0%, #ffb22b 100%);
+  color: var(--camp-ink);
+}
+
+.camp-screen .camp-next:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.camp-screen .camp-next:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(4, 16, 28, 0.55);
+}
+
+.camp-screen .camp-retry {
+  background: linear-gradient(180deg, #f47b6a 0%, #cd473b 100%);
+  color: #fffdf2;
+}
+
+.camp-screen .camp-retry:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.camp-screen .camp-retry:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgba(4, 16, 28, 0.55);
+}
+
+.camp-foot button:focus-visible {
+  outline-color: var(--camp-mint);
+}
+

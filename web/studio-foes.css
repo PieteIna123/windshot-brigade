@@ -1,0 +1,325 @@
+/* ===== 自建敌人 · 反派紫（1.0.10） ===== */
+.st-foe-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0 2px;
+}
+
+.st-foe-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  background: #6c3fa8;
+  color: #fff6ff;
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.st-foe-new:hover:not(:disabled) {
+  background: #8350c8;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.st-foe-new:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.st-foe-toolbar-note {
+  color: #cbb8ec;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.st-char.is-foe .st-char-meta {
+  color: #d9c4ff;
+}
+
+.st-char.is-foe.is-sel {
+  background: #2b1a45;
+  box-shadow: inset 0 0 0 2px #b98cff;
+}
+
+.st-char.is-foe.is-sel .st-char-name {
+  color: #fff3ff;
+}
+
+.st-redraw.st-foe .st-target {
+  background: linear-gradient(90deg, rgba(64, 32, 108, 0.94), rgba(38, 22, 66, 0.9));
+  border-color: #b98cff;
+}
+
+.st-redraw.st-foe .st-target .st-kicker {
+  color: #d9b8ff;
+}
+
+.st-redraw.st-foe .st-target strong {
+  color: #fff4ff;
+}
+
+.st-redraw.st-foe .st-step-head {
+  border-bottom-color: #b98cff;
+}
+
+.st-redraw.st-foe .st-step-no {
+  background: #6c3fa8;
+  color: #fff4ff;
+  border-color: var(--ink);
+}
+
+.st-foe-panel {
+  margin: 0 0 8px;
+  padding: 9px 11px 10px;
+  background: linear-gradient(180deg, #2e1b4b 0%, #221436 100%);
+  border: 2.5px solid #b98cff;
+  box-shadow: 3px 3px 0 rgba(8, 12, 24, 0.65);
+  color: #f1e6ff;
+}
+
+.st-foe-panel-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.st-foe-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  background: #6c3fa8;
+  color: #fff4ff;
+  border: 2px solid #1a1026;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.st-foe-tag.is-boss {
+  background: #3c1a6e;
+  color: #ffd9a0;
+  border-color: #ffbf39;
+}
+
+.st-foe-tag svg {
+  width: 14px;
+  height: 14px;
+}
+
+.st-foe-panel-note {
+  margin-left: auto;
+  color: #b7a3d8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.st-foe-brief {
+  margin: 7px 0 8px;
+  color: #efe3ff;
+  font-size: 14px;
+  line-height: 1.5;
+  max-height: 66px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.st-foe-brief.is-empty {
+  color: #a893c9;
+  font-style: italic;
+}
+
+.st-foe-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.st-foe-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 11px;
+  background: #3a2560;
+  color: #f3e8ff;
+  border: 2px solid var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.st-foe-btn:hover:not(:disabled) {
+  background: #54348c;
+}
+
+.st-foe-btn.is-on {
+  background: #7a3f9e;
+  color: #ffe6c0;
+  box-shadow: inset 0 0 0 1px #ffbf39;
+}
+
+.st-foe-btn.is-danger {
+  background: #4a1d3a;
+  color: #ffc8d8;
+}
+
+.st-foe-btn.is-danger:hover:not(:disabled) {
+  background: #6b2749;
+}
+
+.st-foe-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.st-foe-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 敌人设定编辑弹窗 */
+.st-foe-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: linear-gradient(180deg, #2c1a47 0%, #1e1230 100%);
+  margin: -10px;
+  padding: 16px 18px 18px;
+  color: #f2e8ff;
+  border: 2px solid #b98cff;
+}
+
+.st-foe-modal-lead {
+  margin: 0;
+  color: #d9c6f7;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.st-foe-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.st-foe-field > span {
+  color: #e6d5ff;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.st-foe-field > span small {
+  margin-left: 6px;
+  color: #b39bd6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.st-foe-input,
+.st-foe-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #150c24;
+  color: #f4ecff;
+  border: 2.5px solid #8e63c9;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.st-foe-input:focus,
+.st-foe-textarea:focus {
+  border-color: #d7b3ff;
+  box-shadow: 0 0 0 3px rgba(185, 140, 255, 0.25);
+}
+
+.st-foe-textarea {
+  min-height: 150px;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+
+.st-foe-modal-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.st-foe-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  background: #6c3fa8;
+  color: #fff4ff;
+  border: 2px solid #1a1026;
+  box-shadow: 2px 2px 0 #0d0716;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.st-foe-ai-btn:hover:not(:disabled) {
+  background: #8350c8;
+}
+
+.st-foe-ai-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.st-foe-modal-count {
+  color: #b6a0d8;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.st-foe-modal-note {
+  margin: 0;
+  color: #bfa9e0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.st-foe-modal-error {
+  margin: 0;
+  padding: 6px 9px;
+  background: #4a1630;
+  border: 2px solid #ff8fb0;
+  color: #ffd7e3;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.st-foe-modal .st-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 2px;
+}

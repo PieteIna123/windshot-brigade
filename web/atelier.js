@@ -15,14 +15,15 @@
   const MAX_NEGATIVE_LENGTH = 2000;
   const MAX_MODE_EXTRA_LENGTH = 600;
   const MAX_BODY_LENGTH = 300;
-  const EXTRA_MODES = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel'];
-  const MODE_LABEL = { normal: '完好', d75: '轻损', damage: '战损', d25: '重损', ko: '倒地', pixel: '像素' };
+  const EXTRA_MODES = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel', 'cutin'];
+  const MODE_LABEL = { normal: '完好', d75: '轻损', damage: '战损', d25: '重损', ko: '倒地', pixel: '像素', cutin: '奥义' };
   const DEFAULT_MODE_EXTRAS = {
     normal: 'full body, confident smile, looking at viewer, clean intact outfit, bright lighting, simple light grey background',
     d75: 'battle damage, torn clothes, ripped open top, bare breasts, nipples, breasts out, bra, exposed midriff, torn skirt, panties, torn stockings, bare thighs, sweat, dirt, bruises, pained expression, messy hair, nsfw, explicit, simple light grey background',
     damage: 'heavy battle damage, clothes in tatters, torn open top, bare breasts, nipples, breasts out, torn bra, exposed midriff, torn skirt, exposed panties, torn thigh-highs, bare thighs, sweat, dirt, bruises, pained expression, messy hair, nsfw, explicit, simple light grey background',
     d25: 'heavy battle damage, clothes in tatters, topless, bare breasts, nipples, bare torso, torn skirt, exposed panties, torn thigh-highs, bare thighs, sweat, dirt, bruises, exhausted expression, messy hair, nsfw, explicit, simple light grey background',
     ko: 'completely nude, naked, no clothes, no shirt, no skirt, no panties, clothes shredded and gone, shredded fabric scraps on the ground, bare shoulders, bare torso, bare breasts, breasts out, nipples, bare crotch, exposed pussy, pussy, bare legs, defeated, exhausted, hair spread out, empty eyes, sweat, dirt, bruises, nsfw, explicit, simple light grey background',
+    cutin: 'adult, intact buttoned travel coat, complete outfit, dynamic heroic action pose, determined eyes, windblown hair, head and shoulders, centered face, clear silhouette, dramatic rim lighting, no text, no logo',
     pixel: 'pixel art, solo, full body, standing, white background, centered'
   };
   // 1.0.5 及更早的默认附加词；旧偏好若原样未改，加载时迁移为 1.0.6+ 的默认值。
@@ -39,6 +40,7 @@
     if (!isRecord(value)) return false;
     for (let i = 0; i < EXTRA_MODES.length; i += 1) {
       const key = EXTRA_MODES[i];
+      if (key === 'cutin' && value[key] === undefined) continue;
       if (typeof value[key] !== 'string' || value[key] !== LEGACY_DEFAULT_EXTRAS[key]) return false;
     }
     return true;
@@ -324,6 +326,63 @@
 
   function formatWeight(value) {
     return typeof value === 'number' && Number.isFinite(value) ? String(value) : String(DEFAULT_LORA_WEIGHT);
+  }
+
+  function receiptHtml(receipt) {
+    if (!receipt) return '';
+    const loaded = Array.isArray(receipt.loaded) ? receipt.loaded : [];
+    const loadedStatus = receipt.loadedStatus === 'verified' || receipt.loadedStatus === 'empty' || receipt.loadedStatus === 'unverified'
+      ? receipt.loadedStatus
+      : (loaded.length > 0 ? 'verified' : 'empty');
+    const seedStatus = receipt.seedStatus === 'verified' || receipt.seedStatus === 'requested' || receipt.seedStatus === 'unverified'
+      ? receipt.seedStatus
+      : (isValidPositiveSeed(receipt.seed) ? 'verified' : 'unverified');
+    let loadedHtml = '';
+    if (loadedStatus === 'verified' && loaded.length > 0) {
+      loadedHtml = '<div class="at-receipt-loaded"><b>工作流记录 LoRA（' + loaded.length + ' 项）</b><ul class="at-receipt-list">';
+      for (let i = 0; i < loaded.length; i += 1) {
+        const item = loaded[i] || {};
+        const weightText = typeof item.weight === 'number' && Number.isFinite(item.weight)
+          ? ' × ' + esc(String(item.weight))
+          : '（权重未提供）';
+        loadedHtml += '<li><code>' + esc(item.path) + '</code>' + weightText + '</li>';
+      }
+      loadedHtml += '</ul></div>';
+    } else if (loadedStatus === 'empty') {
+      loadedHtml = '<p class="at-receipt-empty">工作流记录未包含 LoRA 节点（未加载 LoRA）。</p>';
+    } else {
+      loadedHtml = '<p class="at-receipt-empty">实际加载 LoRA：未核实（成片元数据不可读）。</p>';
+    }
+    let seedChip = '';
+    if (seedStatus === 'verified') {
+      const rawText = typeof receipt.seedText === 'string' && /^\d{1,24}$/.test(receipt.seedText) ? receipt.seedText : '';
+      const shown = rawText || (isValidPositiveSeed(receipt.seed) ? String(receipt.seed) : '');
+      const reusable = isValidPositiveSeed(receipt.seed);
+      seedChip = '<span class="at-chip">工作流记录 seed ' + esc(shown || '未知') + (reusable || !shown ? '' : '（超出可复用范围，仅展示）') + '</span>';
+    } else if (seedStatus === 'requested') {
+      const reqText = typeof receipt.seedText === 'string' && /^\d{1,24}$/.test(receipt.seedText) ? receipt.seedText : '';
+      seedChip = '<span class="at-chip">实际 seed 未核实（已请求固定 ' + esc(reqText || '未知') + '）</span>';
+    } else {
+      seedChip = '<span class="at-chip">实际 seed 未核实（成片元数据不可读）</span>';
+    }
+    let reqHtml = '';
+    if (receipt.requested && typeof receipt.requested === 'object') {
+      const req = receipt.requested;
+      const reqLoras = Array.isArray(req.loras) ? req.loras : [];
+      const reqPaths = [];
+      for (let i = 0; i < reqLoras.length; i += 1) {
+        const item = reqLoras[i] || {};
+        if (item.path) reqPaths.push(String(item.path) + ' × ' + formatWeight(item.weight));
+      }
+      reqHtml = '<p class="at-receipt-req">本次请求（不代表实际加载）：seed ' + esc(String(isValidSeed(req.seed) ? req.seed : 0))
+        + '；LoRA ' + (reqPaths.length ? esc(reqPaths.join('；')) : '无') + '</p>';
+    }
+    return '<div class="at-receipt" data-at="receipt" role="status">'
+      + '<div class="at-receipt-head"><b>上次成功回执（工作流记录 / 请求对照）</b>' + seedChip + '</div>'
+      + loadedHtml
+      + reqHtml
+      + '<p class="at-receipt-url"><b>图片地址</b><code>' + esc(receipt.url || '（未返回地址）') + '</code></p>'
+      + '</div>';
   }
 
   function addInvalidClass(node) {
@@ -1007,63 +1066,6 @@
         + '</details>';
     }
 
-    function receiptHtml(receipt) {
-      if (!receipt) return '';
-      const loaded = Array.isArray(receipt.loaded) ? receipt.loaded : [];
-      const loadedStatus = receipt.loadedStatus === 'verified' || receipt.loadedStatus === 'empty' || receipt.loadedStatus === 'unverified'
-        ? receipt.loadedStatus
-        : (loaded.length > 0 ? 'verified' : 'empty');
-      const seedStatus = receipt.seedStatus === 'verified' || receipt.seedStatus === 'requested' || receipt.seedStatus === 'unverified'
-        ? receipt.seedStatus
-        : (isValidPositiveSeed(receipt.seed) ? 'verified' : 'unverified');
-      let loadedHtml = '';
-      if (loadedStatus === 'verified' && loaded.length > 0) {
-        loadedHtml = '<div class="at-receipt-loaded"><b>工作流记录 LoRA（' + loaded.length + ' 项）</b><ul class="at-receipt-list">';
-        for (let i = 0; i < loaded.length; i += 1) {
-          const item = loaded[i] || {};
-          const weightText = typeof item.weight === 'number' && Number.isFinite(item.weight)
-            ? ' × ' + esc(String(item.weight))
-            : '（权重未提供）';
-          loadedHtml += '<li><code>' + esc(item.path) + '</code>' + weightText + '</li>';
-        }
-        loadedHtml += '</ul></div>';
-      } else if (loadedStatus === 'empty') {
-        loadedHtml = '<p class="at-receipt-empty">工作流记录未包含 LoRA 节点（未加载 LoRA）。</p>';
-      } else {
-        loadedHtml = '<p class="at-receipt-empty">实际加载 LoRA：未核实（成片元数据不可读）。</p>';
-      }
-      let seedChip = '';
-      if (seedStatus === 'verified') {
-        const rawText = typeof receipt.seedText === 'string' && /^\d{1,24}$/.test(receipt.seedText) ? receipt.seedText : '';
-        const shown = rawText || (isValidPositiveSeed(receipt.seed) ? String(receipt.seed) : '');
-        const reusable = isValidPositiveSeed(receipt.seed);
-        seedChip = '<span class="at-chip">工作流记录 seed ' + esc(shown || '未知') + (reusable || !shown ? '' : '（超出可复用范围，仅展示）') + '</span>';
-      } else if (seedStatus === 'requested') {
-        const reqText = typeof receipt.seedText === 'string' && /^\d{1,24}$/.test(receipt.seedText) ? receipt.seedText : '';
-        seedChip = '<span class="at-chip">实际 seed 未核实（已请求固定 ' + esc(reqText || '未知') + '）</span>';
-      } else {
-        seedChip = '<span class="at-chip">实际 seed 未核实（成片元数据不可读）</span>';
-      }
-      let reqHtml = '';
-      if (receipt.requested && typeof receipt.requested === 'object') {
-        const req = receipt.requested;
-        const reqLoras = Array.isArray(req.loras) ? req.loras : [];
-        const reqPaths = [];
-        for (let i = 0; i < reqLoras.length; i += 1) {
-          const item = reqLoras[i] || {};
-          if (item.path) reqPaths.push(String(item.path) + ' × ' + formatWeight(item.weight));
-        }
-        reqHtml = '<p class="at-receipt-req">本次请求（不代表实际加载）：seed ' + esc(String(isValidSeed(req.seed) ? req.seed : 0))
-          + '；LoRA ' + (reqPaths.length ? esc(reqPaths.join('；')) : '无') + '</p>';
-      }
-      return '<div class="at-receipt" data-at="receipt" role="status">'
-        + '<div class="at-receipt-head"><b>上次成功回执（工作流记录 / 请求对照）</b>' + seedChip + '</div>'
-        + loadedHtml
-        + reqHtml
-        + '<p class="at-receipt-url"><b>图片地址</b><code>' + esc(receipt.url || '（未返回地址）') + '</code></p>'
-        + '</div>';
-    }
-
     function previewBodyHtml(data) {
       const pos = data.ok ? data.prompt : (data.prompt.trim() ? data.prompt : '（尚未填写外观描述）');
       const negEmpty = data.ok && !data.negative.trim();
@@ -1446,7 +1448,7 @@
         if (keptParts.length > 0) {
           setStatus(draft, 'warn', 'AI 已返回：未手动修改的字段已填好，已保留等待期间手动编辑的' + keptParts.join('、') + '。');
         } else {
-          setStatus(draft, 'ok', 'AI 已填入外观、体型与六档提示词，可继续修改；尚未保存或生成。');
+          setStatus(draft, 'ok', 'AI 已填入外观、体型与六档提示词。奥义特写独立保留，尚未保存或生成。');
         }
         refreshVisible(draft.name, { syncPrompt: applied, syncBody: applied, syncExtras: applied });
         toastSafe(keptParts.length > 0 ? '已填入未手动修改的字段' : 'AI 已填入全套提示词，尚未保存或生图');

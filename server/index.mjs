@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const GAME_ID = 'windshot-brigade';
-const GAME_VERSION = '1.0.19';
+const GAME_VERSION = '1.2.1';
 const UPDATE_REPO = 'PieteIna123/windshot-brigade';
 const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/game.json';
 const UPDATE_TIMEOUT_MS = 8000;
@@ -43,7 +43,7 @@ const MODELS = Object.freeze({
 });
 
 const REQUEST_KEYS = ['sessionId', 'kind', 'mode', 'port', 'prompt', 'negativePrompt'];
-const PAINT_KEYS = new Set([...REQUEST_KEYS, 'loras', 'seed']);
+const PAINT_KEYS = new Set([...REQUEST_KEYS, 'loras', 'seed', 'portraitFit']);
 const SESSION_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const PROMPT_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const PNG_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,120}\.png$/i;
@@ -128,6 +128,10 @@ function messageFor(code, detail) {
       return '当前邻舍版本不支持跟随工作流绘图，请更新邻舍或改用内置 Anima Turbo';
     case 'host_workflow_failed':
       return '邻舍工作流生成失败，请确认邻舍 ComfyUI 与工作流设置后重试';
+    case 'host_size_mismatch':
+      return detail
+        ? '邻舍工作流输出的画幅与设置不一致（期望 ' + detail + '）：请改用「等比放大居中」，或检查邻舍工作流模板的「图片的宽 / 图片的长」节点后重试'
+        : '邻舍工作流输出的画幅与设置不一致，请改用「等比放大居中」或检查邻舍工作流模板';
     default:
       return '图片生成失败，请稍后重试';
   }
@@ -207,7 +211,7 @@ function validatePayload(raw) {
     return { ok: false, code: 'bad_session' };
   }
   if (kind !== 'normal' && kind !== 'damage' && kind !== 'pixel'
-    && kind !== 'd75' && kind !== 'd25' && kind !== 'ko') {
+    && kind !== 'd75' && kind !== 'd25' && kind !== 'ko' && kind !== 'cutin') {
     return { ok: false, code: 'bad_kind' };
   }
   if (mode !== 'base' && mode !== 'turbo' && mode !== 'host') return { ok: false, code: 'bad_mode' };
@@ -216,6 +220,12 @@ function validatePayload(raw) {
   }
   if (!isPromptText(prompt, 1, 6000)) return { ok: false, code: 'bad_prompt' };
   if (!isPromptText(negativePrompt, 0, 2000)) return { ok: false, code: 'bad_negative' };
+
+  let portraitFit = 'cover';
+  if (Object.hasOwn(raw, 'portraitFit')) {
+    if (raw.portraitFit !== 'cover' && raw.portraitFit !== 'tall') return { ok: false, code: 'bad_request' };
+    portraitFit = raw.portraitFit;
+  }
 
   let seed = 0;
   if (Object.hasOwn(raw, 'seed')) {
@@ -241,7 +251,7 @@ function validatePayload(raw) {
 
   return {
     ok: true,
-    value: { sessionId, kind, mode, port, prompt, negativePrompt, loras, seed },
+    value: { sessionId, kind, mode, port, prompt, negativePrompt, loras, seed, portraitFit },
   };
 }
 
@@ -661,6 +671,18 @@ function randomSeed() {
   }
 }
 
+function isStandingKind(kind) {
+  return kind === 'normal' || kind === 'd75' || kind === 'damage' || kind === 'd25';
+}
+
+// 生成画幅：站姿四档在「细长画幅」下按右栏 209:506 的比例出 768×1856；其余档位不变。
+function paintSize(kind, portraitFit) {
+  if (kind === 'ko') return { width: 1152, height: 768 };
+  if (kind === 'pixel') return { width: 768, height: 768 };
+  if (isStandingKind(kind) && portraitFit === 'tall') return { width: 768, height: 1856 };
+  return { width: 768, height: 1152 };
+}
+
 function buildGraph(input, refs, seed) {
   const isPixel = input.kind === 'pixel';
   const isTurbo = input.mode === 'turbo';
@@ -692,8 +714,8 @@ function buildGraph(input, refs, seed) {
     '6': {
       class_type: 'EmptyLatentImage',
       inputs: {
-        width: input.kind === 'ko' ? 1152 : 768,
-        height: isPixel || input.kind === 'ko' ? 768 : 1152,
+        width: paintSize(input.kind, input.portraitFit).width,
+        height: paintSize(input.kind, input.portraitFit).height,
         batch_size: 1,
       },
     },
@@ -1093,6 +1115,42 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
     return mod;
   }
 
+  let hostImageHealth = null;
+
+  // 读取邻舍 ComfyUI 的显存容量，用于立绘画幅设置的推荐提示。
+  async function importHostImageServiceHealth() {
+    if (hostImageHealth) return hostImageHealth;
+    const modulePath = path.resolve(gameDataDir, '..', '..', '..', 'src', 'services', 'imageServiceHealth.js');
+    let mod;
+    try {
+      mod = await import(pathToFileURL(modulePath).href);
+    } catch {
+      throw makeError('host_unavailable');
+    }
+    if (!mod || typeof mod.checkImageProviderConnection !== 'function') throw makeError('host_unavailable');
+    hostImageHealth = mod;
+    return mod;
+  }
+
+  async function handleGpuInfo(req, res) {
+    try {
+      const health = await importHostImageServiceHealth();
+      const info = await health.checkImageProviderConnection({ provider: 'comfyui' });
+      if (!info || info.connected !== true) {
+        res.json({ ok: false, error: '未连接邻舍 ComfyUI，无法读取显存' });
+        return;
+      }
+      const total = Number(info.vram_total);
+      res.json({
+        ok: true,
+        vramTotal: Number.isFinite(total) && total > 0 ? total : 0,
+        device: typeof info.device === 'string' ? info.device : '',
+      });
+    } catch {
+      res.json({ ok: false, error: '读取显存信息失败，请稍后重试' });
+    }
+  }
+
   // 像素小人固定先挂像素 LoRA（强度 1.0），与用户勾选的同名 LoRA 去重（沿用像素 LoRA 的 1.0）。
   function hostWorkflowLoras(input) {
     const out = [];
@@ -1245,6 +1303,16 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
     return receipt;
   }
 
+  function pngDimensions(buffer) {
+    if (!Buffer.isBuffer(buffer) || buffer.length < 24) return null;
+    if (!buffer.subarray(0, 8).equals(PNG_SIG)) return null;
+    if (buffer.toString('ascii', 12, 16) !== 'IHDR') return null;
+    const width = buffer.readUInt32BE(16);
+    const height = buffer.readUInt32BE(20);
+    if (!(width > 0) || !(height > 0)) return null;
+    return { width: width, height: height };
+  }
+
   async function readHostWorkflowReceipt(url) {
     try {
       const file = typeof url === 'string' ? path.basename(url) : '';
@@ -1252,9 +1320,12 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
       const full = path.join(path.resolve(gameDataDir, '..', '..', 'images', 'game'), file);
       const stat = await fsp.stat(full);
       if (!stat.isFile() || stat.size > MAX_PNG_BYTES) return null;
-      const chunks = parsePngTextChunks(await fsp.readFile(full));
+      const buffer = await fsp.readFile(full);
+      const chunks = parsePngTextChunks(buffer);
       if (!chunks.prompt) return null;
-      return hostReceiptFromPrompt(JSON.parse(chunks.prompt));
+      const receipt = hostReceiptFromPrompt(JSON.parse(chunks.prompt));
+      receipt.size = pngDimensions(buffer);
+      return receipt;
     } catch {
       return null;
     }
@@ -1264,13 +1335,14 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
     const skill = await importHostImageSkill();
     const requestedSeed = Number.isInteger(input.seed) && input.seed > 0 ? input.seed : randomSeed();
     const seedFix = { fixed: false };
+    const size = paintSize(input.kind, input.portraitFit);
     const options = {
       outputScope: 'game',
       gameId: GAME_ID,
       sessionId: input.sessionId,
       imageProvider: 'comfyui',
-      width: input.kind === 'ko' ? 1152 : 768,
-      height: input.kind === 'pixel' || input.kind === 'ko' ? 768 : 1152,
+      width: size.width,
+      height: size.height,
       negativePrompt: input.negativePrompt,
       normalizeCountTags: true,
       alreadyPrepared: true,
@@ -1299,6 +1371,9 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
       throw makeError('host_workflow_failed');
     }
     const captured = await readHostWorkflowReceipt(result.url);
+    if (captured && captured.size && (captured.size.width !== size.width || captured.size.height !== size.height)) {
+      throw makeError('host_size_mismatch', size.width + '×' + size.height + '，实际 ' + captured.size.width + '×' + captured.size.height);
+    }
     const requestedLoras = hostWorkflowLoras(input).map((item) => ({ path: item.path, weight: item.weight }));
     let seedStatus = 'unverified';
     let seed = 0;
@@ -1430,8 +1505,9 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
       const filename = await waitForPreview(job, promptId);
       throwIfAborted(job);
 
-      const expectedWidth = input.kind === 'ko' ? 1152 : 768;
-      const expectedHeight = input.kind === 'pixel' || input.kind === 'ko' ? 768 : 1152;
+      const expectedSize = paintSize(input.kind, input.portraitFit);
+      const expectedWidth = expectedSize.width;
+      const expectedHeight = expectedSize.height;
       const png = await fetchPng(job, filename);
       throwIfAborted(job);
       if (!validatePng(png, expectedWidth, expectedHeight)) throw makeError('invalid_image');
@@ -1741,6 +1817,7 @@ export default function register({ router, db, gameId, gameDataDir } = {}) {
   router.post('/loras', handleLoras);
   router.post('/bindings', handleBindings);
   router.post('/update-check', handleUpdateCheck);
+  router.post('/gpu-info', handleGpuInfo);
 
   return {
     onUnload() {

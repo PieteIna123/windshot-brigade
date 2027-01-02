@@ -443,6 +443,17 @@
       '</svg>';
   }
 
+  function homeFgCloudSvg() {
+    return '<svg class="hm-fg-cloud" aria-hidden="true" focusable="false" width="750" height="196" viewBox="0 0 750 196" fill="none">' +
+      '<defs><linearGradient id="fog" x2="0" y2="1"><stop stop-color="#fffae6"/><stop offset=".57" stop-color="#efe1cd"/><stop offset="1" stop-color="#96b4c5"/></linearGradient></defs>' +
+      '<path fill="url(#fog)" stroke="#493d43" stroke-width="3" d="M-15 218 Q4 175 70 177 Q82 147 130 152 C142 120 184 112 211 130 Q222 108 254 114 C285 56 370 72 391 108 Q429 88 459 118 Q482 96 514 101 Q521 62 586 70 Q597 34 644 39 Q676 -9 708 22 Q738 5 771 10 L775 215 Z"/>' +
+      '<path fill="#d5b6a3" d="M101 176 Q134 145 157 164 Q184 136 239 156 Q214 120 274 118 Q318 70 368 95 Q321 81 297 127 L314 121 Q300 141 310 159 Q356 131 385 150 Q359 141 343 165 L166 204 Z M472 143 Q494 112 536 115 Q540 75 595 79 Q595 60 632 49 Q614 64 615 81 Q637 76 654 92 Q586 85 580 129 Q565 115 549 135 Q499 127 472 143 M646 58 Q690 8 708 35 L734 21 Q699 49 699 62 Q678 37 646 58"/>' +
+      '<path fill="#7f9db7" d="M-5 211 Q71 155 122 188 Q168 132 238 180 Q258 157 309 173 Q383 138 448 179 Q501 140 532 168 Q576 111 627 131 Q661 82 692 111 Q718 69 772 82 L776 218Z"/>' +
+      '<path fill="#486782" d="M202 212 Q257 172 295 194 Q324 172 404 198 Q463 166 529 187 Q566 159 626 164 Q704 113 781 134 L768 206Z"/>' +
+      '<g stroke-linecap="round" stroke="#fff6df"><path d="M70 155 Q322 211 630 92 M453 144 Q589 127 723 61" stroke-width="3"/><path d="M302 174 Q580 167 758 58 L709 76" stroke-width="5"/><path d="M142 127 l8 -5 M656 46 l25 -11" stroke-width="4"/></g>' +
+      '</svg>';
+  }
+
   function mountHome(root, a) {
     root.classList.add('screen', 'hm-screen');
 
@@ -477,6 +488,7 @@
         '<div class="hm-hero-halo" aria-hidden="true"></div>' +
         '<img class="hm-hero" src="art/hero.webp" alt="岚铃" draggable="false">' +
       '</div>' +
+      homeFgCloudSvg() +
       '<div class="hm-vane" aria-hidden="true">' + homeVaneSvg() + '</div>' +
       '<div class="hm-title-wrap">' +
         homeTitleWindSvg() +
@@ -519,7 +531,7 @@
         '</div>' +
       '</div>' +
       '<div class="hm-meta">' +
-        '<span class="hm-meta-in"><span class="hm-meta-beta">1.0.19内测</span><span class="hm-meta-sep" aria-hidden="true"></span><span class="hm-meta-best">最好成绩 <b>' + esc(formatScore(best)) + '</b></span></span>' +
+        '<span class="hm-meta-in"><span class="hm-meta-beta">V1.2.1内测</span><span class="hm-meta-sep" aria-hidden="true"></span><span class="hm-meta-best">最好成绩 <b>' + esc(formatScore(best)) + '</b></span></span>' +
         '<button type="button" class="hm-update-btn" data-hm="check-update" aria-label="检查更新">检查更新</button>' +
       '</div>' +
       '<div class="hm-update-bar" data-role="update-bar" role="status" aria-live="polite" hidden></div>';

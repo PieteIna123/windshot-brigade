@@ -5,13 +5,11 @@
 
   const FIGHT_ACTIONS = [
     'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-    'KeyQ', 'KeyE', 'Digit1', 'Digit2', 'Digit3', 'Space', 'Escape'
+    'KeyQ', 'KeyE', 'Digit1', 'Digit2', 'Digit3', 'Space', 'Escape',
+    'KeyV', 'KeyF', 'KeyL', 'KeyI', 'Digit4', 'Digit5', 'Digit6'
   ];
   const CAMP_ACTIONS = ['roll'];
-  const ACTION_ORDER = [
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-    'KeyQ', 'KeyE', 'Digit1', 'Digit2', 'Digit3', 'Space', 'Escape', 'roll'
-  ];
+  const ACTION_ORDER = FIGHT_ACTIONS.concat(CAMP_ACTIONS);
 
   const ACTION_META = {
     ArrowUp: { name: '仰角升', note: '抬高炮口' },
@@ -21,10 +19,17 @@
     KeyQ: { name: '翻向', note: '调转朝向' },
     KeyE: { name: '切弹', note: '轮换弹药' },
     Space: { name: '蓄力发射', note: '按住蓄力，松开开炮' },
-    Escape: { name: '取消蓄力', note: 'Esc 固定，可添副键' },
+    Escape: { name: '取消蓄力或飞行', note: 'Esc 固定，可添副键' },
     Digit1: { name: '技能一', note: '切换一号技能' },
     Digit2: { name: '技能二', note: '切换二号技能' },
     Digit3: { name: '技能三', note: '切换三号技能' },
+    KeyV: { name: '切换镜头', note: '全景与聚焦' },
+    KeyF: { name: '纸飞机', note: '选择或取消飞行' },
+    KeyL: { name: '战斗记录', note: '查看行动记录' },
+    KeyI: { name: '单位详情', note: '查看右栏单位' },
+    Digit4: { name: '枪油', note: '强化下一炮' },
+    Digit5: { name: '飞靴', note: '恢复体力' },
+    Digit6: { name: '折风扇', note: '本炮风力归零' },
     roll: { name: '商店刷新', note: '仅整备；可复用战斗键' }
   };
 
@@ -32,12 +37,12 @@
     {
       title: '航向与机动',
       tag: '战斗',
-      actions: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE']
+      actions: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE', 'KeyF', 'KeyV', 'KeyI', 'KeyL']
     },
     {
-      title: '射击与整备',
+      title: '射击、道具与整备',
       tag: '战斗 / 整备',
-      actions: ['Space', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'roll']
+      actions: ['Space', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'roll']
     }
   ];
 
@@ -53,6 +58,13 @@
     Digit3: ['Digit3', 'Numpad3'],
     Space: ['Space'],
     Escape: ['Escape'],
+    KeyV: ['KeyV'],
+    KeyF: ['KeyF'],
+    KeyL: ['KeyL'],
+    KeyI: ['KeyI'],
+    Digit4: ['Digit4', 'Numpad4'],
+    Digit5: ['Digit5', 'Numpad5'],
+    Digit6: ['Digit6', 'Numpad6'],
     roll: ['KeyD']
   };
 
@@ -282,6 +294,13 @@
       }
     }
 
+    // 旧档也可能给取消操作设了副键，新动作的默认键必须让位。
+    work.Escape = ['Escape'];
+    if (escapeCustom && escapeCustom !== 'Escape' && !usedFight.has(escapeCustom)) {
+      work.Escape.push(escapeCustom);
+      usedFight.add(escapeCustom);
+    }
+
     // 第三轮：缺失或损坏的条目用默认键补齐；已清空的副键不会被自动补回。
     for (let i = 0; i < ACTION_ORDER.length; i++) {
       const action = ACTION_ORDER[i];
@@ -313,12 +332,6 @@
         break;
       }
       if (!work[action]) work[action] = [DEFAULTS[action][0]];
-    }
-
-    work.Escape = ['Escape'];
-    if (escapeCustom && escapeCustom !== 'Escape' && !usedFight.has(escapeCustom)) {
-      work.Escape.push(escapeCustom);
-      usedFight.add(escapeCustom);
     }
 
     const out = {};

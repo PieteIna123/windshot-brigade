@@ -3,7 +3,7 @@
 
   const W = globalThis.WG ||= {};
 
-  const MODES = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel'];
+  const MODES = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel', 'cutin'];
   const MAX_PROMPT = 3200;
   const MAX_LORAS = 5;
   const MAX_TRIGGER = 300;

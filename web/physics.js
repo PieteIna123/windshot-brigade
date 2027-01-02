@@ -6,9 +6,11 @@
   // ---------------------------------------------------------------------------
   // 公共常数（均为屏幕像素 / 秒制）
   // ---------------------------------------------------------------------------
-  const SCREEN_W = 1200;
+  const BASE_W = 1200;
+  const WIDE_W = 1440;
+  const WIDE_WING = 120;
   const BEDROCK = 512;            // 基岩表面，所有地形与弹坑最深到此
-  const TERRAIN_LEN = 1200;
+  const TERRAIN_LEN = BASE_W;
   const TERRAIN_MIN = 260;        // 山脊可达到的高度（y 越小越高）
   const TERRAIN_MAX = 430;        // 普通地面最低处，地表不越过基岩
   const SPAWN_X = [112, 245, 380, 796, 942, 1082];
@@ -18,13 +20,16 @@
   const UNIT_HEIGHT = 40;
   const UNIT_HALF_WIDTH = 16;     // 碰撞体宽 32px，活人间距 34px
   const UNIT_SPACING = 34;
-  const WALK_LEFT = 22;
-  const WALK_RIGHT = 1178;
-  const MAX_STEP_UP = 16;         // 每像素上升超过 16px 视为陡壁
+  const WALK_MARGIN = 22;
+  const WALK_LEFT = WALK_MARGIN;
+  const MAX_STEP_UP = 16;         // 每像素高差超过 16px 视为陡壁
 
   const GRAVITY = 600;            // 竖直加速度 px/s^2
   const WIND_ACCEL = 8;           // 每 1 单位风产生的水平加速度 px/s^2
   const SPEED_FULL = 860;         // 力度 100 的初速；平地 45° 无风射程约 1270px（距炮口约 1265px）
+  const WIDE_POWER_START = 70;    // 宽图高蓄力增益起始力度
+  const WIDE_POWER_SPAN = 30;     // 宽图高蓄力增益跨度（70..100）
+  const WIDE_POWER_BONUS = 120;   // 宽图满力额外初速
   const MIN_POWER = 1;
   const MAX_POWER = 100;
   const MIN_ANGLE = 5;
@@ -43,6 +48,34 @@
   const DRILL_DEPTH = 90;         // 钻地弹可忽略的第一段土层路径长度
 
   const PI = Math.PI;
+
+  // 地图宽度只由地形数组长度决定：1440 为宽图，其余按 1200 旧地图处理。
+  function mapWidth(h) {
+    return h && h.length === WIDE_W ? WIDE_W : BASE_W;
+  }
+
+  // 发射初速：旧 1200 图保持原线性曲线；1440 宽图仅对 >70 力度附加高蓄力增益。
+  function launchSpeed(h, power) {
+    const base = SPEED_FULL * (power / 100);
+    if (mapWidth(h) !== WIDE_W) return base;
+    const over = power - WIDE_POWER_START;
+    if (!(over > 0)) return base;
+    const k = over / WIDE_POWER_SPAN;
+    return base + WIDE_POWER_BONUS * k * k;
+  }
+
+  // launchSpeed 的解析反解：旧图沿用原式，宽图 >70 段解二次方程。
+  function powerFromSpeed(h, v) {
+    if (mapWidth(h) !== WIDE_W) return v / SPEED_FULL * 100;
+    const low = v / SPEED_FULL * 100;
+    const vStart = SPEED_FULL * WIDE_POWER_START / 100;
+    if (!(v > vStart)) return low;
+    const a = WIDE_POWER_BONUS / (WIDE_POWER_SPAN * WIDE_POWER_SPAN);
+    const b = SPEED_FULL / 100;
+    const root = Math.sqrt(b * b + 4 * a * (v - vStart));
+    const t = 2 * (v - vStart) / (root + b);
+    return WIDE_POWER_START + t;
+  }
 
   // ---------------------------------------------------------------------------
   // 基础工具
@@ -113,10 +146,11 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 地形：terrain(seed, style) -> 长度 1200 的整数高度数组
+  // 地形：terrain(seed, style, width) -> 默认长度 1200 的整数高度数组；
+  // width=1440 时保留中心 1200 列并在两翼各平坦延长 120 列端点高度。
   // style 0 起伏草甸；style 1 台地断崖；style 2 多峰山脊
   // ---------------------------------------------------------------------------
-  function terrain(seed, style) {
+  function terrain(seed, style, width) {
     const stRaw = Math.floor(numeric(style === undefined ? 0 : style, 0));
     const st = ((stRaw % 3) + 3) % 3;
     const baseSeed = seedToInt(seed);
@@ -214,6 +248,18 @@
       h[x] = Math.round(clamp(y, TERRAIN_MIN, TERRAIN_MAX));
     }
 
+    if (Number(width) === WIDE_W) {
+      const wide = new Array(WIDE_W);
+      const leftEdge = h[0];
+      const rightEdge = h[TERRAIN_LEN - 1];
+      for (let x = 0; x < WIDE_WING; x++) wide[x] = leftEdge;
+      for (let x = 0; x < TERRAIN_LEN; x++) wide[x + WIDE_WING] = h[x];
+      for (let x = 0; x < WIDE_WING; x++) {
+        wide[WIDE_WING + TERRAIN_LEN + x] = rightEdge;
+      }
+      return wide;
+    }
+
     return h;
   }
 
@@ -231,7 +277,7 @@
 
   // ---------------------------------------------------------------------------
   // move(h, unit, dx, units)：水平移动，返回实际消耗的非负像素数
-  // 逐像素推进：检测 34px 活人间距、[22,1178] 边界、>16px 陡壁；下坡直接贴地
+  // 逐像素推进：检测 34px 活人间距、[22, 宽度-22] 边界、>16px 陡壁；缓坡双向贴地
   // ---------------------------------------------------------------------------
   function move(h, unit, dx, units) {
     if (!unit) return 0;
@@ -246,12 +292,13 @@
 
     let remaining = delta;
     let moved = 0;
+    const rightLimit = mapWidth(h) - WALK_MARGIN;
 
     while (Math.abs(remaining) > 1e-12) {
       const stepLen = Math.abs(remaining) > 1 ? 1 : Math.abs(remaining);
       let nx = curX + stepDir * stepLen;
       if (nx < WALK_LEFT) nx = WALK_LEFT;
-      else if (nx > WALK_RIGHT) nx = WALK_RIGHT;
+      else if (nx > rightLimit) nx = rightLimit;
 
       if (stepDir > 0 ? nx <= curX + 1e-12 : nx >= curX - 1e-12) break;
 
@@ -274,7 +321,7 @@
       if (blocked) break;
 
       const ny = ground(h, nx);
-      if (ny - curY > MAX_STEP_UP + 1e-9) break;
+      if (Math.abs(ny - curY) > MAX_STEP_UP + 1e-9) break;
 
       const advanced = Math.abs(nx - curX);
       if (advanced <= 1e-12) break;
@@ -418,18 +465,18 @@
     return bestUnit ? { s: bestS, unit: bestUnit } : null;
   }
 
-  // 线段横向越界参数：x<=0 或 x>=1200 时返回 s，否则 -1
-  function outParam(x0, x1) {
-    if (x0 <= 0 || x0 >= SCREEN_W) return 0;
+  // 线段横向越界参数：x<=0 或 x>=width 时返回 s，否则 -1
+  function outParam(x0, x1, width) {
+    if (x0 <= 0 || x0 >= width) return 0;
     const dx = x1 - x0;
-    if (dx > 0 && x1 >= SCREEN_W) return clamp((SCREEN_W - x0) / dx, 0, 1);
+    if (dx > 0 && x1 >= width) return clamp((width - x0) / dx, 0, 1);
     if (dx < 0 && x1 <= 0) return clamp((0 - x0) / dx, 0, 1);
     return -1;
   }
 
   // 横向越界终点：落到边界外侧极小量，保证浮点结果严格位于画面外
-  function outBoundaryX(fx) {
-    if (fx >= SCREEN_W - 1e-6) return SCREEN_W + 1e-6;
+  function outBoundaryX(fx, width) {
+    if (fx >= width - 1e-6) return width + 1e-6;
     if (fx <= 1e-6) return -1e-6;
     return fx;
   }
@@ -437,6 +484,7 @@
   // 线段与高度图地形的首个相交参数。与 ground 一致：按最近列取高度，
   // 并逐列检查，避免高速弹丸在采样间穿过薄山脊/峭壁。
   function findTerrainHit(h, x0, y0, x1, y1) {
+    const width = mapWidth(h);
     const dx = x1 - x0;
     const dy = y1 - y0;
     if (Math.abs(dx) < 1e-12 && Math.abs(dy) < 1e-12) return -1;
@@ -445,12 +493,12 @@
     let sHi = 1;
     if (Math.abs(dx) >= 1e-12) {
       const sa = (0 - x0) / dx;
-      const sb = (SCREEN_W - x0) / dx;
+      const sb = (width - x0) / dx;
       const lo = Math.min(sa, sb);
       const hi = Math.max(sa, sb);
       if (lo > sLo) sLo = lo;
       if (hi < sHi) sHi = hi;
-    } else if (x0 < 0 || x0 > SCREEN_W) {
+    } else if (x0 < 0 || x0 > width) {
       return -1;
     }
     if (sLo > sHi) return -1;
@@ -458,8 +506,8 @@
     const xa = x0 + dx * sLo;
     const xb = x0 + dx * sHi;
     const step = xb >= xa ? 1 : -1;
-    const ca = Math.round(clamp(xa, 0, SCREEN_W - 1));
-    const cb = Math.round(clamp(xb, 0, SCREEN_W - 1));
+    const ca = Math.round(clamp(xa, 0, width - 1));
+    const cb = Math.round(clamp(xb, 0, width - 1));
     if ((cb - ca) * step < 0) return -1;
 
     let curr = sLo;
@@ -469,7 +517,7 @@
       if (Math.abs(dx) >= 1e-12) {
         let xl = col - 0.5;
         let xr = col + 0.5;
-        if (col === SCREEN_W - 1) xr = SCREEN_W;
+        if (col === width - 1) xr = width;
         let a = (xl - x0) / dx;
         let b = (xr - x0) / dx;
         if (a > b) { const tmp = a; a = b; b = tmp; }
@@ -503,8 +551,9 @@
   // 返回 {points, x, y, hit, out}
   // ---------------------------------------------------------------------------
   function simulateShot(h, targets, startX, startY, angleDeg, dir, power, wind, drill, speedMult) {
+    const width = mapWidth(h);
     const rad = angleDeg * PI / 180;
-    const speed = SPEED_FULL * (power / 100) * speedMult;
+    const speed = launchSpeed(h, power) * speedMult;
     const vx0 = dir * speed * Math.cos(rad);
     const vy0 = -speed * Math.sin(rad);
     const ax = wind * WIND_ACCEL;
@@ -555,7 +604,7 @@
 
       if (!underground) {
         const uHit = findUnitHit(x, y, px, py, targets);
-        const sOut = outParam(x, px);
+        const sOut = outParam(x, px, width);
         const sT = findTerrainHit(h, x, y, px, py);
 
         let ev = Infinity;
@@ -576,7 +625,7 @@
           if (kind === 'unit') {
             finish(ex, ey, uHit ? uHit.unit.id : null, false);
           } else if (kind === 'out') {
-            finish(outBoundaryX(ex), ey, null, true);
+            finish(outBoundaryX(ex, width), ey, null, true);
           } else {
             // 第一段土层：钻地弹在基岩之上可钻入，并进入地下推进模式
             if (firstSoil && drill && ey < BEDROCK - 1e-9) {
@@ -595,7 +644,7 @@
       } else {
         // 地下推进：只处理第一段土层的钻深、基岩、出地、越界与异常命中
         const uHit = findUnitHit(x, y, px, py, targets);
-        const sOut = outParam(x, px);
+        const sOut = outParam(x, px, width);
         const segLen = Math.hypot(px - x, py - y);
 
         let sBed = -1;
@@ -607,7 +656,7 @@
 
         let exitAvailable = false;
         let sExit = -1;
-        if (px >= 0 && px <= SCREEN_W) {
+        if (px >= 0 && px <= width) {
           const endSolid = py >= ground(h, px);
           if (!endSolid) {
             exitAvailable = true;
@@ -653,7 +702,7 @@
           if (kind === 'unit') {
             finish(ex, ey, uHit ? uHit.unit.id : null, false);
           } else if (kind === 'out') {
-            finish(outBoundaryX(ex), ey, null, true);
+            finish(outBoundaryX(ex, width), ey, null, true);
           } else if (kind === 'bedrock' || kind === 'budget') {
             finish(ex, ey, null, false);
           } else {
@@ -728,7 +777,7 @@
   // 依次尝试常见角度、不同身体高度与高抛弧线，以避开墙体与其他单位。
   // spread 为水平目标误差上限（像素）；仅在提供 rng 时取一次随机数。
   // ---------------------------------------------------------------------------
-  function solveAimPower(shooter, aimX, aimY, angleDeg, dir, wind) {
+  function solveAimPower(h, shooter, aimX, aimY, angleDeg, dir, wind) {
     const rad = angleDeg * PI / 180;
     const c = Math.cos(rad);
     const tan = Math.tan(rad);
@@ -751,7 +800,7 @@
     const v = (dx - 0.5 * ax * tSq) / (dir * c * time);
     if (!(v > 0)) return null;
 
-    const power = v / SPEED_FULL * 100;
+    const power = powerFromSpeed(h, v);
     if (!Number.isFinite(power)) return null;
     if (power < MIN_POWER - 1e-6 || power > MAX_POWER + 1e-6) return null;
     return clamp(power, MIN_POWER, MAX_POWER);
@@ -770,7 +819,7 @@
         const angle = angles[ai];
         for (let oi = 0; oi < offsetCount; oi++) {
           const aimY = target.y + AIM_Y_OFFSETS[oi];
-          const power = solveAimPower(shooter, aimX, aimY, angle, dir, wind);
+          const power = solveAimPower(h, shooter, aimX, aimY, angle, dir, wind);
           if (power === null) continue;
 
           const sim = trace(h, units, shooter, {
@@ -827,7 +876,7 @@
     }
 
     const exactX = tx;
-    let aimX = clamp(tx + offset, 2, SCREEN_W - 2);
+    let aimX = clamp(tx + offset, 2, mapWidth(h) - 2);
     const shifted = Math.abs(aimX - exactX) > 1e-9;
     const preferMiss = shifted && Math.abs(aimX - exactX) > UNIT_HALF_WIDTH;
 
@@ -845,7 +894,7 @@
       const angle = AIM_PRIMARY_ANGLES[i];
       for (let j = 0; j < AIM_Y_OFFSETS.length; j++) {
         const power = solveAimPower(
-          shooter, exactX, ty + AIM_Y_OFFSETS[j], angle, dir, w
+          h, shooter, exactX, ty + AIM_Y_OFFSETS[j], angle, dir, w
         );
         if (power !== null) return { angle: angle, dir: dir, power: power };
       }
@@ -857,7 +906,9 @@
   // 导出
   // ---------------------------------------------------------------------------
   W.Physics = {
+    WALK_MARGIN, UNIT_SPACING, MAX_STEP_UP,
     terrain: terrain,
+    launchSpeed: launchSpeed,
     ground: ground,
     move: move,
     crater: crater,

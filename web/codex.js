@@ -4,14 +4,15 @@
 
   const W = globalThis.WG ||= {};
 
-  const ALL_MODES = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel'];
-  const MODE_LABEL = { normal: '完好', d75: '轻损 75%', damage: '战损 50%', d25: '重损 25%', ko: '倒地', pixel: '像素' };
+  const ALL_MODES = ['normal', 'd75', 'damage', 'd25', 'ko', 'pixel', 'cutin'];
+  const MODE_LABEL = { normal: '完好', d75: '轻损 75%', damage: '战损 50%', d25: '重损 25%', ko: '倒地', pixel: '像素', cutin: '奥义' };
   const MODE_NOTE = {
     normal: '完整立绘',
     d75: '生命 75% 以下',
     damage: '生命 50% 以下 · 战损',
     d25: '生命 25% 以下',
     ko: '生命归零 · 倒地留影',
+    cutin: '奥义特写',
     pixel: '像素形态'
   };
   const GROUP_LABEL = { team: '我方角色', enemy: '敌方角色' };

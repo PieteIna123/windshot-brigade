@@ -4,8 +4,6 @@
   const W = globalThis.WG ||= {};
 
   // 逻辑层常量：与 physics.js 的公开弹道参数保持一致。
-  const SCREEN_W = 1200;
-  const SPEED_FULL = 860;
   const GRAVITY = 600;
   const WIND_ACCEL = 8;
   const SPLIT_OFFSETS = [-2, 0, 2];
@@ -211,16 +209,23 @@
     return BLAST_FLOOR + (1 - BLAST_FLOOR) * (1 - t);
   }
 
-  function spawnPositions(side, n) {
+  function spawnPositions(side, n, offset) {
+    const off = num(offset, 0);
     const leftPlateau = [112, 245, 380];
     const rightPlateau = [796, 942, 1082];
     const count = Math.max(0, Math.floor(n));
     if (count === 0) return [];
-    if (count === 1) return [side === 'p' ? 112 : 1082];
-    if (count === 2) return side === 'p' ? [112, 380] : [796, 1082];
-    if (count === 3) return (side === 'p' ? leftPlateau : rightPlateau).slice();
-    const a = side === 'p' ? 45 : 680;
-    const z = side === 'p' ? 460 : 1160;
+    if (count === 1) return [(side === 'p' ? 112 : 1082) + off];
+    if (count === 2) {
+      if (side === 'p') return [112 + off, 380 + off];
+      return [796 + off, 1082 + off];
+    }
+    if (count === 3) {
+      const base = side === 'p' ? leftPlateau : rightPlateau;
+      return [base[0] + off, base[1] + off, base[2] + off];
+    }
+    const a = (side === 'p' ? 45 : 680) + off;
+    const z = (side === 'p' ? 460 : 1160) + off;
     const out = [];
     for (let i = 0; i < count; i++) {
       out.push(Math.round(a + (z - a) * i / (count - 1)));
@@ -772,6 +777,11 @@
 
     const attackCore = Math.max(0, num(u.atk, 0) + echoBonus + bashBonus + dewBonus);
     let dmgMult = 1;
+    if (!isEnemy && W.Content) {
+      dmgMult += W.Content.total('relics', r.relics, 'damage') + W.Content.total('skills', selected, 'damage');
+      const extraShield = W.Content.total('skills', selected, 'shield');
+      if (extraShield) u.shield = Math.min(unitCap(u, SHIELD_CAP_MULT), num(u.shield, 0) + extraShield);
+    }
     if (set.nova) dmgMult += 0.68;
     if (set.breaker) dmgMult += 0.30;
     dmgMult += oilBonus;
@@ -1005,7 +1015,8 @@
     const base = clamp(baseAngle, 5, 88);
     const ang = base + angleOffset;
     const rad = ang * Math.PI / 180;
-    const speed = SPEED_FULL * (power / 100) * speedMult;
+    if (typeof P.launchSpeed !== 'function') return [];
+    const speed = P.launchSpeed(b.h, power) * speedMult;
     const vx0 = dir * speed * Math.cos(rad);
     const vy0 = -speed * Math.sin(rad);
     const ax = clamp(num(wind, 0), -5, 5) * WIND_ACCEL;
@@ -1107,15 +1118,17 @@
         usedNames[e.name] = true;
       }
 
-      const h = P.terrain(node.seed, node.style);
+      const h = P.terrain(node.seed, node.style, 1440);
       if (!Array.isArray(h) || h.length === 0) return '地形生成失败';
 
       const life = num(r.life, 500);
       const ratio = clamp(life / 300, 0, 1);
-      const leftXs = spawnPositions('p', 3);
-      const rightXs = spawnPositions('e', node.enemies.length);
+      const wide = h.length === 1440;
+      const leftXs = spawnPositions('p', 3, wide ? 60 : 0);
+      const rightXs = spawnPositions('e', node.enemies.length, wide ? 180 : 0);
       const units = [];
-      const forge = hasRelic(r, 'forge');
+      const openingShield = (hasRelic(r, 'forge') ? 60 : 0) +
+        (W.Content ? W.Content.total('relics', r.relics, 'shield') : 0);
 
       for (let i = 0; i < 3; i++) {
         const p = r.team[i];
@@ -1150,7 +1163,7 @@
           radius: Math.max(1, Math.round(num(st.radius, 55))),
           heal: Math.max(0, num(st.heal, 1)),
           crit: Math.max(0, num(st.crit, 0.20)),
-          shield: forge ? 60 : 0,
+          shield: Math.min(openingShield, unitCap({ maxHp }, SHIELD_CAP_MULT)),
           skills: sanitizeSkills(p.skills, job, Dm),
           selected: [],
           ammo: num(p.ammo, 0) === 1 ? 1 : 0,
@@ -1450,46 +1463,39 @@
     }
   }
 
-  // 立即使用战斗道具：枪油、飞靴、折风扇；整备道具不可在战斗中使用。
+  // 操作校验与指针说明共用，避免提示与实际扣费分离。
+  function itemInfo(r, key) {
+    const b = r && r.battle;
+    const u = b && active(b);
+    const defs = getD().items;
+    const def = typeof key === 'string' && own(defs, key) && defs[key];
+    let reason = '';
+    if (!b) reason = '战斗尚未开始';
+    else if (b.result) reason = '战斗已结束';
+    else if (!u || u.side !== 'p' || u.hp <= 0) reason = '当前不是我方行动';
+    else if (!def) reason = '未知道具';
+    else if (!def.effects) reason = '仅整备时可用';
+    else if (!r.items || num(r.items[key], 0) < 1) reason = '道具数量不足';
+    else if (num(u.sp, 0) < def.cost) reason = '体力不足';
+    else if (def.effects.calm && b.fan) reason = '本次投弹风力已归零';
+    return { reason, def, u };
+  }
+
   function item(r, key) {
-    try {
-      if (!isObj(r) || !isObj(r.battle)) return '战斗尚未开始';
-      const b = r.battle;
-      if (b.result) return '战斗已结束';
-      const u = active(b);
-      if (!u) return '当前没有可行动单位';
-      if (u.side !== 'p' || num(u.hp, 0) <= 0) return '当前不是我方行动';
-      const Dm = getD();
-      if (!Dm || !Dm.items) return '缺少数据或物理模块';
-      if (typeof key !== 'string' || !own(Dm.items, key)) return '未知道具';
-      if (key === 'silk' || key === 'slot') return '整备道具不能在战斗中使用';
-      if (key !== 'oil' && key !== 'boots' && key !== 'fan') return '未知道具';
-
-      const items = r.items;
-      if (!isObj(items) && !Array.isArray(items)) return '道具数量不足';
-      const count = Math.floor(num(items[key], 0));
-      if (count < 1) return '道具数量不足';
-      const cost = key === 'oil' ? 20 : (key === 'boots' ? 0 : 10);
-      if (num(u.sp, 0) < cost) return '体力不足';
-      if (key === 'fan' && b.fan) return '本次投弹风力已归零';
-
-      items[key] = count - 1;
-      if (key === 'oil') {
-        u.sp = num(u.sp, 0) - cost;
-        u.oil = Math.max(0, num(u.oil, 0)) + 0.5;
-      } else if (key === 'boots') {
-        u.sp = num(u.sp, 0) + 45;
-      } else {
-        u.sp = num(u.sp, 0) - cost;
-        b.fanWind = num(b.wind, 0);
-        b.wind = 0;
-        b.fan = true;
-      }
-      addLog(b, u.name + ' 使用' + String(Dm.items[key].name || key));
-      return '';
-    } catch (err) {
-      return '使用道具失败';
+    const { reason, def, u } = itemInfo(r, key);
+    if (reason) return reason;
+    const fx = def.effects, b = r.battle;
+    r.items[key] = Math.floor(r.items[key]) - 1;
+    u.sp = num(u.sp, 0) - def.cost + (fx.restore || 0);
+    if (fx.oil) u.oil = Math.max(0, num(u.oil, 0)) + fx.oil;
+    if (fx.shield) u.shield = Math.min(unitCap(u, SHIELD_CAP_MULT), Math.max(0, num(u.shield, 0)) + fx.shield);
+    if (fx.calm) {
+      b.fanWind = num(b.wind, 0);
+      b.wind = 0;
+      b.fan = true;
     }
+    addLog(b, u.name + ' 使用' + def.name);
+    return '';
   }
 
   // 仅返回每条弹道前 600 像素弧长的预览弧段，遇真实碰撞则提前截止，不返回落点。
@@ -1627,8 +1633,10 @@
     move: move,
     swap: swap,
     skill: skill,
+    itemInfo,
     item: item,
     preview: preview,
+    previewPath: points => trimPreviewPath(points, PREVIEW_LEN),
     fire: fire,
     enemy: enemy
   };
